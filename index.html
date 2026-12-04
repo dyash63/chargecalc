@@ -651,20 +651,17 @@
                             }}>
                               {session.location === 'home' ? '🏠 Home' : '📍 Outside'}
                             </span>
-                            {session._local && <span style={{ marginLeft: 6, fontSize: 10, color: muted }}>offline</span>}
                           </div>
                           <div style={{ fontSize: 12, color: muted, marginTop: 4 }}>{formatDate(session.date)}</div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
                           <div style={{ fontWeight: 'bold' }}>{settings.currency}{session.cost}</div>
-                          <div style={{ fontSize: 11, color: muted }}>{session.energyAdded} kWh</div>
+                          <div style={{ fontSize: 12, color: muted }}>{session.energyAdded} kWh · {settings.currency}{session.rateUsed}/kWh</div>
                         </div>
                       </div>
+                      {session.notes && <div style={{ fontSize: 12, color: muted, marginTop: 4 }}>{session.notes}</div>}
                     </div>
                   ))}
-                  {sessions.length > 5 && (
-                    <button onClick={() => setScreen('history')} style={{ background: 'none', border: 'none', color: '#0066cc', fontWeight: 600, padding: 8 }}>View all →</button>
-                  )}
                 </div>
               )}
             </div>
@@ -673,28 +670,28 @@
           {screen === 'log' && (
             <div style={{ maxWidth: 600, margin: '0 auto', padding: '16px' }}>
               <div style={{ display: 'flex', gap: 12, marginBottom: 16, alignItems: 'center' }}>
-                <button onClick={() => { setScreen('dashboard'); setEditingId(null); }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: textColor }}>←</button>
+                <button onClick={() => setScreen('dashboard')} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: textColor }}>←</button>
                 <h2 style={{ fontSize: 20, fontWeight: 'bold', margin: 0 }}>{editingId ? 'Edit Session' : 'Log Charge'}</h2>
               </div>
 
               <div style={{ marginBottom: 16 }}>
                 <label style={{ fontSize: 13, fontWeight: 'bold', display: 'block', marginBottom: 8 }}>Location</label>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  {['home', 'outside'].map(loc => (
-                    <button key={loc}
-                      onClick={() => setCurrentSession({ ...currentSession, location: loc, customRate: loc === 'home' ? null : currentSession.customRate })}
+                  {[{ id: 'home', label: '🏠 Home' }, { id: 'outside', label: '📍 Outside' }].map(loc => (
+                    <button key={loc.id}
+                      onClick={() => setCurrentSession({ ...currentSession, location: loc.id, customRate: loc.id === 'home' ? null : currentSession.customRate })}
                       style={{
-                        flex: 1, padding: 12, borderRadius: 10, border: `2px solid ${currentSession.location === loc ? '#0066cc' : borderColor}`,
-                        backgroundColor: currentSession.location === loc ? (isDark ? '#1a3a5c' : '#e3f2fd') : cardBg,
+                        flex: 1, padding: 12, borderRadius: 10, border: `2px solid ${currentSession.location === loc.id ? '#0066cc' : borderColor}`,
+                        backgroundColor: currentSession.location === loc.id ? (isDark ? '#1a3a5c' : '#e3f2fd') : cardBg,
                         color: textColor, fontWeight: 600, fontSize: 14,
                       }}
-                    >{loc === 'home' ? '🏠 Home' : '📍 Outside'}</button>
+                    >{loc.label}</button>
                   ))}
                 </div>
               </div>
 
               <div style={{ marginBottom: 16 }}>
-                <label style={{ fontSize: 13, fontWeight: 'bold', display: 'block', marginBottom: 8 }}>Input by</label>
+                <label style={{ fontSize: 13, fontWeight: 'bold', display: 'block', marginBottom: 8 }}>Input mode</label>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {[{ id: 'percent', label: 'Battery %' }, { id: 'kwh', label: 'kWh' }].map(m => (
                     <button key={m.id}
@@ -754,12 +751,30 @@
 
               <div style={{ marginBottom: 16 }}>
                 <label style={{ fontSize: 13, fontWeight: 'bold', display: 'block', marginBottom: 6 }}>
-                  {currentSession.location === 'home' ? 'Rate (optional override)' : 'Rate (required)'} · {settings.currency}/kWh
+                  {currentSession.location === 'home' ? 'Rate (optional override)' : 'Outdoor rate'} · {settings.currency}/kWh
                 </label>
+                {currentSession.location === 'outside' && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                    {[15, 18, 20, 22, 25].map(rate => (
+                      <button key={rate}
+                        type="button"
+                        onClick={() => setCurrentSession({ ...currentSession, customRate: rate })}
+                        style={{
+                          padding: '8px 14px', borderRadius: 20, fontSize: 14, fontWeight: 600,
+                          border: `2px solid ${currentSession.customRate === rate ? '#0066cc' : borderColor}`,
+                          backgroundColor: currentSession.customRate === rate ? (isDark ? '#1a3a5c' : '#e3f2fd') : cardBg,
+                          color: currentSession.customRate === rate ? '#0066cc' : textColor,
+                        }}
+                      >
+                        {settings.currency}{rate}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <input type="number" min="0" step="0.1"
                   value={currentSession.customRate ?? ''}
                   onChange={e => setCurrentSession({ ...currentSession, customRate: e.target.value === '' ? null : Number(e.target.value) })}
-                  placeholder={currentSession.location === 'home' ? `Default: ${settings.tariff}` : 'e.g. 18'}
+                  placeholder={currentSession.location === 'home' ? `Default: ${settings.tariff}` : 'Custom or pick above'}
                   style={{ width: '100%', padding: 12, borderRadius: 10, border: `1px solid ${borderColor}`, backgroundColor: cardBg, color: textColor }}
                 />
               </div>
@@ -897,6 +912,22 @@
                   </div>
                   <div>
                     <label style={{ fontSize: 12, fontWeight: 'bold', display: 'block', marginBottom: 4 }}>Battery Capacity (kWh)</label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                      {[30, 40, 50, 60, 75].map(kwh => (
+                        <button key={kwh}
+                          type="button"
+                          onClick={() => setSettings({ ...settings, batteryCapacity: kwh })}
+                          style={{
+                            padding: '6px 12px', borderRadius: 16, fontSize: 13, fontWeight: 600,
+                            border: `2px solid ${settings.batteryCapacity === kwh ? '#0066cc' : borderColor}`,
+                            backgroundColor: settings.batteryCapacity === kwh ? (isDark ? '#1a3a5c' : '#e3f2fd') : (isDark ? '#1c1c1e' : '#fff'),
+                            color: settings.batteryCapacity === kwh ? '#0066cc' : textColor,
+                          }}
+                        >
+                          {kwh} kWh
+                        </button>
+                      ))}
+                    </div>
                     <input type="number" min="1" step="0.1" value={settings.batteryCapacity}
                       onChange={e => setSettings({ ...settings, batteryCapacity: Number(e.target.value) || 0 })}
                       style={{ width: '100%', padding: 10, borderRadius: 8, border: `1px solid ${borderColor}`, backgroundColor: isDark ? '#1c1c1e' : '#fff', color: textColor }} />
