@@ -30,52 +30,517 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
-      height: 100%;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100%;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
       background: #1c1c1e;
       color: #fff;
       overscroll-behavior: none;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
     }
     body.dark-mode { background: #1c1c1e; color: #fff; }
     body:not(.dark-mode) { background: #fff; color: #000; }
     button { font-family: inherit; cursor: pointer; }
     input, select, textarea { font-family: inherit; font-size: inherit; }
-    .safe-top { padding-top: max(12px, env(safe-area-inset-top, 0px)); }
-    .safe-bottom { padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ───────── Design tokens ───────── */
+    .cc-app {
+      --radius: 18px;
+      --radius-sm: 12px;
+      --ease: cubic-bezier(.2, .7, .2, 1);
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+      font-variant-numeric: tabular-nums;
+    }
+    .cc-app.dark {
+      --bg: #0e1013;
+      --surface: #16191e;
+      --surface-2: #1d2128;
+      --surface-3: #252a33;
+      --border: rgba(255, 255, 255, .075);
+      --border-strong: rgba(255, 255, 255, .14);
+      --text: #f2f4f7;
+      --muted: #8c96a5;
+      --accent: #4d94ff;
+      --accent-strong: #2f7bf0;
+      --accent-soft: rgba(77, 148, 255, .14);
+      --energy: #34d3a2;
+      --energy-soft: rgba(52, 211, 162, .14);
+      --outside: #f5a524;
+      --outside-soft: rgba(245, 165, 36, .14);
+      --danger: #ff6b6b;
+      --danger-soft: rgba(255, 107, 107, .12);
+      --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 10px 30px rgba(0, 0, 0, .35);
+      --header-bg: rgba(14, 16, 19, .78);
+      --track: rgba(255, 255, 255, .1);
+    }
+    .cc-app.light {
+      --bg: #f2f5f9;
+      --surface: #ffffff;
+      --surface-2: #f6f8fb;
+      --surface-3: #eaeff5;
+      --border: rgba(15, 23, 42, .08);
+      --border-strong: rgba(15, 23, 42, .16);
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0a66d9;
+      --accent-strong: #0856b8;
+      --accent-soft: rgba(10, 102, 217, .09);
+      --energy: #0d9a72;
+      --energy-soft: rgba(13, 154, 114, .1);
+      --outside: #c76a00;
+      --outside-soft: rgba(199, 106, 0, .1);
+      --danger: #d92d20;
+      --danger-soft: rgba(217, 45, 32, .08);
+      --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 28px rgba(15, 23, 42, .06);
+      --header-bg: rgba(242, 245, 249, .82);
+      --track: rgba(15, 23, 42, .1);
+    }
+
+    .cc-app button:focus-visible, .cc-app input:focus-visible, .cc-app select:focus-visible,
+    .cc-app textarea:focus-visible, .cc-app .chart-hit:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+    /* ───────── Header ───────── */
+    .cc-header {
+      position: sticky; top: 0; z-index: 40;
+      background: var(--header-bg);
+      -webkit-backdrop-filter: saturate(1.4) blur(16px);
+      backdrop-filter: saturate(1.4) blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .cc-header-in {
+      max-width: 1180px; margin: 0 auto; height: 64px; padding: 0 16px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; background: none; border: 0; color: inherit; text-align: left; flex: 0 1 auto; }
+    .brand-text { min-width: 0; }
+    .brand-name { font-size: 17px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.15; }
+    .brand-sub { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex: none; }
+    .dot.cloud { background: var(--energy); }
+    .dot.syncing { background: var(--outside); animation: pulse 1.1s ease-in-out infinite; }
+    .dot.offline { background: var(--danger); }
+    @keyframes pulse { 50% { opacity: .35; } }
+    .cc-nav { display: none; margin-left: 18px; gap: 4px; }
+    .cc-nav button {
+      background: none; border: 0; color: var(--muted); font-size: 14px; font-weight: 600;
+      padding: 8px 14px; border-radius: 10px; transition: color .15s, background .15s;
+    }
+    .cc-nav button:hover { color: var(--text); background: var(--surface-2); }
+    .cc-nav button.on { color: var(--text); background: var(--surface-3); }
+    .cc-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+      background: none; border: 1px solid transparent; color: var(--muted);
+      transition: color .15s, background .15s, border-color .15s, transform .15s;
+    }
+    .icon-btn:hover { color: var(--text); background: var(--surface-2); border-color: var(--border); }
+    .icon-btn:active { transform: scale(.94); }
+    .icon-btn.on { color: var(--accent); background: var(--accent-soft); }
+    .avatar {
+      width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-strong);
+      background: linear-gradient(135deg, var(--accent), var(--accent-strong)); color: #fff;
+      font-size: 13px; font-weight: 700; display: grid; place-items: center; overflow: hidden; padding: 0;
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .menu-wrap { position: relative; margin-left: 2px; }
+    .menu {
+      position: absolute; right: 0; top: calc(100% + 10px); width: 244px; z-index: 50;
+      background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .35); padding: 8px; animation: pop .16s var(--ease);
+    }
+    @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+    .menu-who { padding: 10px 10px 12px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+    .menu-who b { display: block; font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .menu-who span { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+    .menu button {
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; background: none;
+      color: var(--text); font-size: 14px; font-weight: 550; border-radius: 10px; text-align: left;
+    }
+    .menu button:hover { background: var(--surface-2); }
+    .menu button.danger { color: var(--danger); }
+
+    /* ───────── Layout ───────── */
+    .cc-main { max-width: 1180px; margin: 0 auto; padding: 22px 16px 8px; display: flex; flex-direction: column; gap: 22px; }
+    .section { scroll-margin-top: 84px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .sec-title { font-size: 19px; font-weight: 720; letter-spacing: -0.02em; line-height: 1.2; }
+    .sec-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+    /* ───────── Stat cards ───────── */
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .stat {
+      position: relative; overflow: hidden; padding: 16px; border-radius: var(--radius);
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      transition: transform .2s var(--ease), border-color .2s;
+      min-width: 0;
+    }
+    .stat::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .9;
+      background: radial-gradient(130% 110% at 100% 0%, var(--tint, transparent), transparent 58%);
+    }
+    .stat:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+    .tone-accent { --tint: var(--accent-soft); --tone: var(--accent); }
+    .tone-energy { --tint: var(--energy-soft); --tone: var(--energy); }
+    .tone-neutral { --tint: var(--surface-3); --tone: var(--text); }
+    .stat-top { display: flex; align-items: center; gap: 10px; position: relative; }
+    .stat-ico {
+      width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none;
+      color: var(--tone); background: var(--tint); border: 1px solid var(--border);
+    }
+    .stat-label { font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.25; }
+    .stat-value { position: relative; margin-top: 14px; display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; }
+    .stat-value .num { font-size: clamp(22px, 6vw, 30px); font-weight: 760; line-height: 1.05; }
+    .stat-prefix { font-size: .62em; font-weight: 650; color: var(--muted); margin-right: 1px; }
+    .stat-unit { font-size: 13px; font-weight: 600; color: var(--muted); }
+    .stat-sub { position: relative; margin-top: 8px; font-size: 12px; color: var(--muted); line-height: 1.35; }
+
+    .welcome {
+      display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--radius);
+      background: linear-gradient(120deg, var(--accent-soft), transparent 70%), var(--surface);
+      border: 1px solid var(--border);
+    }
+    .welcome p { flex: 1; font-size: 14px; line-height: 1.4; color: var(--muted); min-width: 0; }
+    .welcome p b { color: var(--text); font-weight: 650; display: block; margin-bottom: 1px; }
+
+    /* ───────── Buttons ───────── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px;
+      border-radius: 13px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text);
+      font-size: 14.5px; font-weight: 650; transition: transform .15s, background .15s, box-shadow .15s, opacity .15s;
+    }
+    .btn:hover { background: var(--surface-3); }
+    .btn:active { transform: scale(.98); }
+    .btn.primary {
+      color: #fff; border-color: transparent;
+      background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+      box-shadow: 0 8px 22px -8px var(--accent), 0 1px 0 rgba(255, 255, 255, .22) inset;
+    }
+    .btn.primary:hover { filter: brightness(1.07); }
+    .btn.primary:disabled { background: var(--surface-3); color: var(--muted); box-shadow: none; cursor: not-allowed; filter: none; }
+    .btn.block { width: 100%; min-height: 52px; font-size: 16px; }
+    .btn.sm { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .btn.link { background: none; border-color: transparent; color: var(--muted); }
+    .btn.link:hover { color: var(--text); background: var(--surface-2); }
+
+    /* ───────── Segmented control ───────── */
+    .seg { display: inline-flex; padding: 4px; gap: 2px; border-radius: 13px; background: var(--surface-2); border: 1px solid var(--border); max-width: 100%; }
+    .seg.full { display: flex; width: 100%; }
+    .seg button {
+      flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 14px;
+      border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 620; border-radius: 10px;
+      transition: color .15s, background .15s, box-shadow .15s; white-space: nowrap;
+    }
+    .seg button:hover { color: var(--text); }
+    .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .25), 0 0 0 1px var(--border); }
+    .seg.xs button { min-height: 30px; padding: 0 11px; font-size: 12.5px; border-radius: 8px; }
+    .seg.xs { border-radius: 10px; padding: 3px; }
+    .seg button.on.home { color: var(--accent); }
+    .seg button.on.outside { color: var(--outside); }
+
+    /* ───────── Quick charge ───────── */
+    .qc { overflow: clip; }
+    .qc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 18px 0; flex-wrap: wrap; }
+    .qc-title { display: flex; align-items: center; gap: 12px; }
+    .qc-title .stat-ico { width: 38px; height: 38px; }
+    .edit-banner {
+      display: flex; align-items: center; gap: 10px; margin: 14px 18px 0; padding: 10px 12px; border-radius: 12px;
+      background: var(--outside-soft); border: 1px solid var(--border); color: var(--text); font-size: 13.5px;
+    }
+    .edit-banner span { flex: 1; min-width: 0; }
+    .qc-grid { display: grid; grid-template-columns: 1fr; }
+    .qc-left { min-width: 0; }
+    .qc-form { padding: 18px; display: flex; flex-direction: column; gap: 18px; }
+    .field > label, .field-label { display: block; font-size: 12.5px; font-weight: 650; color: var(--muted); margin-bottom: 8px; letter-spacing: .01em; }
+    .field-row { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    .level { padding: 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+    .level-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .level-top label { font-size: 13px; font-weight: 650; color: var(--text); }
+    .level-top .sub { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-top: 1px; }
+    .num-wrap {
+      display: flex; align-items: center; gap: 4px; padding: 0 12px; height: 44px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border-strong); transition: border-color .15s, box-shadow .15s;
+    }
+    .num-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .num-wrap input {
+      width: 62px; border: 0; background: none; color: var(--text); font-size: 20px; font-weight: 720; text-align: right; outline: none !important;
+      -moz-appearance: textfield; font-variant-numeric: tabular-nums;
+    }
+    .num-wrap input::-webkit-outer-spin-button, .num-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .num-wrap .suffix { font-size: 14px; font-weight: 650; color: var(--muted); }
+    .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 8px; padding: 0 2px; }
+
+    .cc-app input[type=range] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border-radius: 99px; outline-offset: 6px;
+      background: linear-gradient(to right, var(--c, var(--accent)) var(--p, 0%), var(--track) var(--p, 0%));
+      cursor: pointer; display: block;
+    }
+    .cc-app input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: #fff;
+      border: 3px solid var(--c, var(--accent)); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); transition: transform .15s;
+    }
+    .cc-app input[type=range]::-moz-range-thumb {
+      width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 3px solid var(--c, var(--accent)); box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+    }
+    .cc-app input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
+    .range-end { --c: var(--energy); }
+
+    .input, .select, .textarea {
+      width: 100%; min-height: 46px; padding: 0 14px; border-radius: 12px; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border-strong); font-size: 16px; transition: border-color .15s, box-shadow .15s;
+      color-scheme: light dark;
+    }
+    .cc-app.dark .input, .cc-app.dark .select, .cc-app.dark .textarea { color-scheme: dark; }
+    .cc-app.light .input, .cc-app.light .select, .cc-app.light .textarea { color-scheme: light; }
+    .textarea { padding: 12px 14px; resize: vertical; min-height: 74px; line-height: 1.45; }
+    .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .input::placeholder, .textarea::placeholder { color: var(--muted); opacity: .8; }
+    .select { padding-right: 34px; appearance: none; -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%238c96a5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 13px center; }
+    .select.sm { min-height: 40px; font-size: 14px; width: auto; min-width: 150px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 7px; }
+    .hint.warn { color: var(--outside); }
+    .rate-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .rate-top .field-label { margin: 0; }
+    .rate-read { font-size: 20px; font-weight: 740; color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .chip {
+      min-height: 38px; padding: 0 15px; border-radius: 99px; background: none; color: var(--text);
+      border: 1.5px solid var(--border-strong); font-size: 13.5px; font-weight: 650; transition: all .15s;
+    }
+    .chip:hover { border-color: var(--accent); }
+    .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .kwh-input { position: relative; }
+    .kwh-input .input { font-size: 22px; font-weight: 720; min-height: 56px; padding-right: 60px; }
+    .kwh-input .suffix { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 650; pointer-events: none; }
+
+    .qc-result {
+      padding: 18px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 16px;
+      background: radial-gradient(120% 70% at 100% 0%, var(--accent-soft), transparent 60%), var(--surface-2);
+    }
+    .res-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .res-head h3 { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 99px;
+      font-size: 12px; font-weight: 650; background: var(--accent-soft); color: var(--accent); white-space: nowrap;
+    }
+    .badge.outside { background: var(--outside-soft); color: var(--outside); }
+    .badge.muted { background: var(--surface-3); color: var(--muted); }
+    .res-total { display: flex; flex-direction: column; gap: 4px; }
+    .res-total span { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+    .res-total strong { font-size: clamp(34px, 9vw, 44px); font-weight: 780; line-height: 1; letter-spacing: -0.035em; }
+    .res-total strong small { font-size: .52em; font-weight: 650; color: var(--muted); margin-right: 3px; letter-spacing: 0; }
+    .formula { font-size: 13px; color: var(--muted); }
+    .formula b { color: var(--text); font-weight: 650; }
+    .battery { height: 14px; border-radius: 99px; background: var(--track); position: relative; overflow: hidden; }
+    .battery i { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--energy)); transition: left .25s var(--ease), width .25s var(--ease); }
+    .battery-lbl { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+    .rows { display: flex; flex-direction: column; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+    .rows div { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; font-size: 14px; }
+    .rows div + div { border-top: 1px solid var(--border); }
+    .rows dt { color: var(--muted); }
+    .rows dd { font-weight: 680; }
+    .res-empty {
+      display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.45;
+      color: var(--muted); border: 1px dashed var(--border-strong); background: var(--surface);
+    }
+    .res-empty .stat-ico { width: 32px; height: 32px; }
+    .res-empty b { display: block; color: var(--text); font-weight: 650; margin-bottom: 2px; }
+
+    /* ───────── Insights ───────── */
+    .insights { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .panel { padding: 18px; min-width: 0; }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+    .panel-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .panel-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .chart-wrap { position: relative; width: 100%; height: 232px; touch-action: pan-y; }
+    .chart-wrap svg { display: block; overflow: visible; }
+    .chart-wrap text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+    .grid-line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 4; }
+    .base-line { stroke: var(--border-strong); stroke-width: 1; }
+    .bar { transition: opacity .15s, filter .15s; opacity: .62; }
+    .bar.cur, .bar.act { opacity: 1; }
+    .bar.act { filter: brightness(1.12); }
+    .col-hl { fill: var(--surface-2); opacity: 0; transition: opacity .15s; }
+    .col-hl.act { opacity: .9; }
+    .chart-hit { fill: transparent; cursor: pointer; }
+    .pt { stroke: var(--surface); stroke-width: 2.5; transition: r .15s; }
+    .chart-tip {
+      position: absolute; z-index: 5; width: 158px; pointer-events: none; padding: 10px 12px; border-radius: 12px;
+      background: var(--surface-3); border: 1px solid var(--border-strong); box-shadow: 0 12px 30px rgba(0, 0, 0, .3);
+      animation: pop .12s var(--ease);
+    }
+    .tip-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+    .tip-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); padding: 1.5px 0; }
+    .tip-row b { color: var(--text); font-weight: 680; }
+    .tip-row i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+    .chart-empty { height: 232px; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 13.5px; }
+
+    .split { margin: 14px 0 4px; }
+    .split-lbl { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; font-weight: 650; color: var(--muted); margin-bottom: 8px; }
+    .split-lbl b { color: var(--text); font-weight: 720; font-size: 14px; }
+    .split-track { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--track); gap: 2px; }
+    .split-track i { display: block; height: 100%; transition: width .4s var(--ease); }
+    .split-track .h { background: var(--accent); border-radius: 99px 0 0 99px; }
+    .split-track .o { background: var(--outside); border-radius: 0 99px 99px 0; }
+    .split-track .h:only-child, .split-track .o:only-child { border-radius: 99px; }
+    .legend { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .legend b { color: var(--text); font-weight: 680; }
+    .mini { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13.5px; }
+    .mini th { text-align: right; font-size: 11.5px; font-weight: 650; color: var(--muted); padding: 0 0 8px; }
+    .mini th:first-child, .mini td:first-child { text-align: left; }
+    .mini td { text-align: right; padding: 10px 0; border-top: 1px solid var(--border); font-weight: 650; }
+    .mini td:first-child { color: var(--muted); font-weight: 500; }
+
+    .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+    .kpi { padding: 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); min-width: 0; }
+    .kpi span { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi b { display: block; margin-top: 6px; font-size: 22px; font-weight: 740; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+    .kpi b small { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+    .kpi-foot { margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+
+    /* ───────── History ───────── */
+    .hist { overflow: hidden; }
+    .hist-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .hist-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hist-count { font-size: 12.5px; color: var(--muted); }
+    .hist-table { display: none; width: 100%; border-collapse: collapse; }
+    .hist-table th {
+      text-align: left; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; font-weight: 650; color: var(--muted);
+      padding: 12px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    .hist-table td { padding: 13px 16px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: middle; }
+    .hist-table tbody tr { transition: background .15s; }
+    .hist-table tbody tr:hover { background: var(--surface-2); }
+    .hist-table tbody tr:last-child td { border-bottom: 0; }
+    .hist-table .r { text-align: right; }
+    .hist-table .strong { font-weight: 720; }
+    .d1 { font-weight: 640; }
+    .d2 { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .note-line { font-size: 12px; color: var(--muted); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+    .muted { color: var(--muted); }
+    .act-cell { display: flex; justify-content: flex-end; gap: 2px; }
+    .icon-btn.del:hover { color: var(--danger); background: var(--danger-soft); }
+    .hist-cards { display: flex; flex-direction: column; }
+    .h-card { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .h-card:last-child { border-bottom: 0; }
+    .h-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .h-when { font-size: 12.5px; color: var(--muted); text-align: right; }
+    .h-mid { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin: 10px 0 8px; }
+    .h-cost { font-size: 26px; font-weight: 760; letter-spacing: -0.03em; line-height: 1; }
+    .h-meta { font-size: 12.5px; color: var(--muted); text-align: right; line-height: 1.5; }
+    .h-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .h-charge { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .h-note { font-size: 12.5px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    .more { display: flex; justify-content: center; padding: 14px; border-top: 1px solid var(--border); }
+
+    /* ───────── Empty states ───────── */
+    .empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 38px 20px 40px; gap: 6px; }
+    .empty.compact { padding: 26px 16px 28px; }
+    .empty-art { position: relative; width: 92px; height: 92px; display: grid; place-items: center; margin-bottom: 12px; color: var(--accent); }
+    .empty-art .ring { position: absolute; border-radius: 50%; border: 1px dashed var(--border-strong); }
+    .empty-art .r1 { inset: 0; }
+    .empty-art .r2 { inset: 14px; border-style: solid; border-color: var(--border); background: var(--accent-soft); }
+    .empty-art svg { position: relative; }
+    .empty h4 { font-size: 16.5px; font-weight: 700; letter-spacing: -0.015em; }
+    .empty p { font-size: 13.5px; color: var(--muted); max-width: 340px; line-height: 1.5; margin-bottom: 12px; }
+
+    /* ───────── Toast / pending ───────── */
     .toast {
-      position: fixed;
-      top: max(20px, env(safe-area-inset-top, 0px));
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 12px 20px;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 600;
-      z-index: 1000;
-      animation: fadeIn 0.25s ease;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.25);
-      max-width: 90%;
-      text-align: center;
+      position: fixed; top: calc(76px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+      padding: 12px 20px; border-radius: 12px; font-size: 14px; font-weight: 650; z-index: 1000;
+      animation: fadeIn .25s ease; box-shadow: 0 10px 34px rgba(0, 0, 0, .35); max-width: 90%; text-align: center; color: #fff;
     }
-    .fab {
-      position: fixed;
-      right: 20px;
-      bottom: calc(80px + env(safe-area-inset-bottom, 0px));
-      width: 56px;
-      height: 56px;
-      border-radius: 50%;
-      background: #0066cc;
-      color: white;
-      border: none;
-      font-size: 28px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 4px 16px rgba(0,102,204,0.4);
-      z-index: 30;
+    @keyframes fadeIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+    /* ───────── Mobile bottom nav ───────── */
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: stretch;
+      background: var(--header-bg); -webkit-backdrop-filter: saturate(1.4) blur(16px); backdrop-filter: saturate(1.4) blur(16px);
+      border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom, 0px);
     }
-    .fab:active { transform: scale(0.95); }
+    .bottom-nav button {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px;
+      background: none; border: 0; color: var(--muted); font-size: 11px; font-weight: 650; transition: color .15s;
+    }
+    .bottom-nav button.on { color: var(--accent); }
+    .bottom-nav .add span.fab-ico {
+      width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; color: #fff; margin-top: -14px;
+      background: linear-gradient(180deg, var(--accent), var(--accent-strong)); box-shadow: 0 10px 24px -6px var(--accent);
+    }
+    .bottom-nav .add { color: var(--text); }
+
+    /* ───────── Auth / loading ───────── */
+    .splash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; background: var(--bg); color: var(--text); gap: 14px; }
+    .splash.signin { background: radial-gradient(90% 60% at 50% 0%, var(--accent-soft), transparent 70%), var(--bg); }
+    .splash h1 { font-size: 30px; font-weight: 780; letter-spacing: -0.03em; }
+    .splash p { color: var(--muted); font-size: 15px; line-height: 1.5; }
+    .splash .fine { font-size: 12px; }
+    .splash .err { color: var(--danger); font-size: 13px; }
+    .gbtn {
+      width: 100%; max-width: 340px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 20px; margin-top: 12px;
+      background: #fff; color: #333; border: 1px solid #ddd; border-radius: 13px; font-size: 16px; font-weight: 650; box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+      transition: transform .15s;
+    }
+    .gbtn:active { transform: scale(.98); }
+    .pulse-logo { animation: pulse 1.4s ease-in-out infinite; }
+
+    /* ───────── Breakpoints ───────── */
+    @media (min-width: 640px) {
+      .cc-header-in, .cc-main { padding-left: 24px; padding-right: 24px; }
+      .field-row { grid-template-columns: 1fr 1fr; }
+    }
+    @media (min-width: 768px) {
+      .hist-table { display: table; }
+      .hist-cards { display: none; }
+    }
+    @media (min-width: 900px) {
+      .cc-app { padding-bottom: 40px; }
+      .cc-nav { display: flex; }
+      .bottom-nav { display: none; }
+      .stats { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+      .stat { padding: 18px; }
+      .cc-main { padding-top: 28px; gap: 28px; }
+      .qc-grid { grid-template-columns: minmax(0, 1.35fr) minmax(320px, .85fr); }
+      .qc-result { border-top: 0; border-left: 1px solid var(--border); }
+      .qc-result .sticky { position: sticky; top: 92px; display: flex; flex-direction: column; gap: 16px; }
+      .qc-form, .qc-result { padding: 24px; }
+      .qc-head { padding: 22px 24px 0; }
+      .edit-banner { margin: 16px 24px 0; }
+      .insights { grid-template-columns: 1fr 1fr; gap: 16px; }
+      .panel { padding: 22px; }
+    }
+    @media (max-width: 899px) {
+      .qc-result .sticky { display: flex; flex-direction: column; gap: 16px; }
+    }
+    @media (max-width: 380px) {
+      .cc-header-in { gap: 8px; padding: 0 12px; }
+      .icon-btn { width: 36px; height: 36px; }
+      .seg button { padding: 0 9px; font-size: 13px; }
+    }
+    @media (pointer: coarse) {
+      .seg.xs button { min-height: 38px; }
+      .brand { min-height: 44px; }
+      .btn.sm { min-height: 40px; }
+    }
+    .num-wrap input { height: 100%; }
+    @media (prefers-reduced-motion: reduce) {
+      .cc-app *, .toast { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -120,6 +585,521 @@
       try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
     }
 
+    /* ───────────────────────── UI helpers (presentation only) ───────────────────────── */
+    const ICONS = {
+      zap: <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />,
+      home: <><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></>,
+      pin: <><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></>,
+      settings: <><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></>,
+      sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
+      moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
+      wallet: <><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></>,
+      battery: <><path d="M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2" /><path d="M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1" /><path d="m11 7-3 5h4l-3 5" /><line x1="22" x2="22" y1="11" y2="13" /></>,
+      plug: <><path d="M12 22v-5" /><path d="M9 8V2" /><path d="M15 8V2" /><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" /></>,
+      calendar: <><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>,
+      trash: <><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></>,
+      pencil: <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />,
+      plus: <path d="M5 12h14M12 5v14" />,
+      user: <><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>,
+      logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" x2="9" y1="12" y2="12" /></>,
+      chart: <><line x1="12" x2="12" y1="20" y2="10" /><line x1="18" x2="18" y1="20" y2="4" /><line x1="6" x2="6" y1="20" y2="16" /></>,
+      clock: <><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>,
+      grid: <><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></>,
+      info: <><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></>,
+      x: <path d="M18 6 6 18M6 6l12 12" />,
+    };
+    function Icon({ name, size = 20, strokeWidth = 1.9 }) {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{ICONS[name]}</svg>
+      );
+    }
+
+    function Logo({ size = 34 }) {
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" style={{ flex: 'none' }}>
+          <defs>
+            <linearGradient id="ccLogoG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#4d94ff" />
+              <stop offset="1" stopColor="#0a56c2" />
+            </linearGradient>
+          </defs>
+          <rect width="40" height="40" rx="11" fill="url(#ccLogoG)" />
+          <path d="M22.5 7 11 22.5h7.2L16.8 33 29 17h-7.4L22.5 7Z" fill="#fff" />
+        </svg>
+      );
+    }
+
+    function scrollToSection(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    const nf2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const nf0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+    const nf1 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
+    const fmtMoney = (n) => nf2.format(Number(n) || 0);
+    const fmtMoneyBig = (n) => (Math.abs(Number(n) || 0) >= 10000 ? nf0.format(Number(n)) : nf2.format(Number(n) || 0));
+    const fmtKwh = (n) => nf1.format(Number(n) || 0);
+    const fmtAxis = (n) => (n >= 1000 ? `${nf1.format(n / 1000)}k` : nf1.format(n));
+    const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+    function buildTrend(sessions, count) {
+      const now = new Date();
+      const buckets = [];
+      for (let i = count - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        buckets.push({
+          key: monthKey(d),
+          label: d.toLocaleDateString('en-IN', { month: 'short' }),
+          full: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+          spent: 0, energy: 0, count: 0, current: i === 0,
+        });
+      }
+      const map = {};
+      buckets.forEach((b) => { map[b.key] = b; });
+      sessions.forEach((s) => {
+        const b = map[monthKey(new Date(s.date))];
+        if (!b) return;
+        b.spent += s.cost || 0;
+        b.energy += s.energyAdded || 0;
+        b.count += 1;
+      });
+      return buckets;
+    }
+
+    function niceScale(maxVal) {
+      if (!(maxVal > 0)) return { max: 1, ticks: [0, 1] };
+      const rough = maxVal / 4;
+      const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+      const norm = rough / mag;
+      const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+      const top = Math.ceil(maxVal / step) * step;
+      const ticks = [];
+      for (let v = 0; v <= top + step / 2; v += step) ticks.push(Number(v.toFixed(6)));
+      return { max: top, ticks };
+    }
+
+    function useWidth(ref) {
+      const [w, setW] = useState(0);
+      useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        setW(el.clientWidth);
+        if (typeof ResizeObserver === 'undefined') return;
+        const ro = new ResizeObserver((entries) => setW(Math.round(entries[0].contentRect.width)));
+        ro.observe(el);
+        return () => ro.disconnect();
+      }, []);
+      return w;
+    }
+
+    function Segmented({ options, value, onChange, label, size = '', full = false }) {
+      return (
+        <div className={`seg ${size} ${full ? 'full' : ''}`} role="group" aria-label={label}>
+          {options.map((o) => (
+            <button key={o.id} type="button" className={`${value === o.id ? 'on' : ''} ${o.cls || ''}`} aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
+              {o.icon && <Icon name={o.icon} size={16} />}
+              <span>{o.label}</span>
+            </button>
+          ))}
+        </div>
+      );
+    }
+
+    function StatCard({ icon, tone, label, prefix, value, unit, sub }) {
+      return (
+        <div className={`stat tone-${tone}`}>
+          <div className="stat-top">
+            <span className="stat-ico"><Icon name={icon} size={18} /></span>
+            <span className="stat-label">{label}</span>
+          </div>
+          <div className="stat-value">
+            <span className="num">{prefix ? <span className="stat-prefix">{prefix}</span> : null}{value}</span>
+            {unit ? <span className="stat-unit">{unit}</span> : null}
+          </div>
+          <div className="stat-sub">{sub}</div>
+        </div>
+      );
+    }
+
+    function EmptyState({ icon, title, text, actionLabel, onAction, compact }) {
+      return (
+        <div className={`empty ${compact ? 'compact' : ''}`}>
+          <div className="empty-art" aria-hidden="true"><span className="ring r1" /><span className="ring r2" /><Icon name={icon} size={30} /></div>
+          <h4>{title}</h4>
+          <p>{text}</p>
+          {actionLabel && <button className="btn primary" onClick={onAction}><Icon name="plus" size={18} />{actionLabel}</button>}
+        </div>
+      );
+    }
+
+    /* ───────────────────────── Header ───────────────────────── */
+    const NAV_ITEMS = [
+      { id: 'overview', label: 'Overview', icon: 'grid' },
+      { id: 'quick-charge', label: 'Charge', icon: 'zap' },
+      { id: 'insights', label: 'Insights', icon: 'chart' },
+      { id: 'history', label: 'History', icon: 'clock' },
+    ];
+
+    function ProfileMenu({ user, onSettings, onSignOut }) {
+      const [open, setOpen] = useState(false);
+      const ref = useRef(null);
+      useEffect(() => {
+        if (!open) return;
+        const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+        const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+        document.addEventListener('pointerdown', onDown);
+        document.addEventListener('keydown', onKey);
+        return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+      }, [open]);
+      const initial = (user.displayName || user.email || 'U').trim().charAt(0).toUpperCase();
+      return (
+        <div className="menu-wrap" ref={ref}>
+          <button className="avatar" onClick={() => setOpen((o) => !o)} aria-label="Account menu" aria-haspopup="menu" aria-expanded={open}>
+            {user.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initial}
+          </button>
+          {open && (
+            <div className="menu" role="menu">
+              <div className="menu-who"><b>{user.displayName || 'User'}</b><span>{user.email}</span></div>
+              <button role="menuitem" onClick={() => { setOpen(false); onSettings(); }}><Icon name="settings" size={17} />Settings</button>
+              <button role="menuitem" className="danger" onClick={() => { setOpen(false); onSignOut(); }}><Icon name="logout" size={17} />Sign out</button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function Header({ user, vehicleName, syncStatus, isDark, onToggleTheme, onSettings, onSignOut, onNav, active, screen }) {
+      const syncText = { cloud: 'Cloud synced', local: 'Local only', offline: 'Offline', syncing: 'Syncing…' }[syncStatus] || 'Local only';
+      return (
+        <header className="cc-header">
+          <div className="cc-header-in">
+            <button className="brand" onClick={() => onNav('overview')} aria-label="ChargeCalc home">
+              <Logo />
+              <span className="brand-text">
+                <div className="brand-name">ChargeCalc</div>
+                <div className="brand-sub"><i className={`dot ${syncStatus}`} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{vehicleName} · {syncText}</span></div>
+              </span>
+            </button>
+            <nav className="cc-nav" aria-label="Sections">
+              {NAV_ITEMS.map((n) => (
+                <button key={n.id} className={screen === 'dashboard' && active === n.id ? 'on' : ''} onClick={() => onNav(n.id)}>{n.label}</button>
+              ))}
+            </nav>
+            <div className="cc-actions">
+              <button className="icon-btn" onClick={onToggleTheme} aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'} title={isDark ? 'Light theme' : 'Dark theme'}><Icon name={isDark ? 'sun' : 'moon'} size={19} /></button>
+              <button className={`icon-btn ${screen === 'settings' ? 'on' : ''}`} onClick={onSettings} aria-label="Settings" title="Settings"><Icon name="settings" size={19} /></button>
+              <ProfileMenu user={user} onSettings={onSettings} onSignOut={onSignOut} />
+            </div>
+          </div>
+        </header>
+      );
+    }
+
+    function BottomNav({ active, onNav, screen }) {
+      return (
+        <nav className="bottom-nav" aria-label="Sections">
+          {NAV_ITEMS.map((n) => {
+            const on = screen === 'dashboard' && active === n.id;
+            if (n.id === 'quick-charge') {
+              return (<button key={n.id} className="add" onClick={() => onNav(n.id)} aria-label="Log a charge"><span className="fab-ico"><Icon name="plus" size={24} strokeWidth={2.2} /></span><span>Charge</span></button>);
+            }
+            return (<button key={n.id} className={on ? 'on' : ''} onClick={() => onNav(n.id)}><Icon name={n.icon} size={21} /><span>{n.label}</span></button>);
+          })}
+        </nav>
+      );
+    }
+
+    /* ───────────────────────── Charts ───────────────────────── */
+    function TrendChart({ data, kind, valueKey, tone, tipRows, ariaLabel }) {
+      const wrapRef = useRef(null);
+      const w = useWidth(wrapRef);
+      const [active, setActive] = useState(null);
+      const uid = React.useId().replace(/:/g, '');
+      useEffect(() => {
+        const off = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setActive(null); };
+        document.addEventListener('pointerdown', off);
+        return () => document.removeEventListener('pointerdown', off);
+      }, []);
+
+      const H = 232, pad = { t: 14, r: 10, b: 30, l: 46 };
+      const values = data.map((d) => d[valueKey]);
+      const { max, ticks } = niceScale(Math.max(0, ...values));
+      const innerW = Math.max(0, w - pad.l - pad.r), innerH = H - pad.t - pad.b;
+      const n = data.length, band = n ? innerW / n : 0;
+      const yOf = (v) => pad.t + innerH * (1 - v / max);
+      const cx = (i) => pad.l + band * i + band / 2;
+      const barW = Math.min(38, band * 0.56);
+      const toneVar = `var(--${tone})`;
+
+      let body = null;
+      if (w > 0) {
+        const barPath = (i, v) => {
+          const h = innerH * (v / max);
+          if (h <= 0) return null;
+          const x = cx(i) - barW / 2, y = yOf(v), r = Math.min(7, barW / 2, h);
+          return `M${x},${y + h} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + barW - r},${y} Q${x + barW},${y} ${x + barW},${y + r} L${x + barW},${y + h} Z`;
+        };
+        const pts = data.map((d, i) => [cx(i), yOf(d[valueKey])]);
+        const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join(' ');
+        const area = pts.length ? `${line} L${pts[pts.length - 1][0]},${pad.t + innerH} L${pts[0][0]},${pad.t + innerH} Z` : '';
+        body = (
+          <svg width={w} height={H} role="img" aria-label={ariaLabel}>
+            <defs>
+              <linearGradient id={`g${uid}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" style={{ stopColor: toneVar, stopOpacity: kind === 'bar' ? 1 : 0.38 }} />
+                <stop offset="100%" style={{ stopColor: toneVar, stopOpacity: kind === 'bar' ? 0.55 : 0 }} />
+              </linearGradient>
+            </defs>
+            {ticks.map((t) => (
+              <g key={t}>
+                <line className={t === 0 ? 'base-line' : 'grid-line'} x1={pad.l} x2={w - pad.r} y1={yOf(t)} y2={yOf(t)} />
+                <text x={pad.l - 8} y={yOf(t) + 4} textAnchor="end">{fmtAxis(t)}</text>
+              </g>
+            ))}
+            {data.map((d, i) => (
+              <rect key={`hl${i}`} className={`col-hl ${active === i ? 'act' : ''}`} x={pad.l + band * i + 2} y={pad.t} width={Math.max(0, band - 4)} height={innerH} rx="8" />
+            ))}
+            {kind === 'bar' && data.map((d, i) => {
+              const p = barPath(i, d[valueKey]);
+              return p ? <path key={d.key} d={p} fill={`url(#g${uid})`} className={`bar ${d.current ? 'cur' : ''} ${active === i ? 'act' : ''}`} /> : null;
+            })}
+            {kind === 'area' && (
+              <g>
+                <path d={area} fill={`url(#g${uid})`} />
+                <path d={line} fill="none" style={{ stroke: toneVar }} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+                {pts.map((p, i) => (<circle key={data[i].key} className="pt" cx={p[0]} cy={p[1]} r={active === i ? 6 : 4} style={{ fill: toneVar }} />))}
+              </g>
+            )}
+            {data.map((d, i) => {
+              const show = band >= 36 || (n - 1 - i) % 2 === 0;
+              return show ? <text key={`x${d.key}`} x={cx(i)} y={H - 9} textAnchor="middle" style={d.current ? { fill: 'var(--text)', fontWeight: 650 } : null}>{d.label}</text> : null;
+            })}
+            {data.map((d, i) => (
+              <rect key={`hit${i}`} className="chart-hit" x={pad.l + band * i} y={pad.t} width={band} height={innerH} tabIndex={0}
+                aria-label={`${d.full}: ${tipRows(d).map((r) => `${r.label} ${r.value}`).join(', ')}`}
+                onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onBlur={() => setActive(null)}
+                onClick={() => setActive((a) => (a === i ? null : i))} />
+            ))}
+          </svg>
+        );
+      }
+
+      let tip = null;
+      if (active !== null && w > 0 && data[active]) {
+        const d = data[active];
+        const ttW = 158;
+        const half = kind === 'bar' ? barW / 2 : 0;
+        const rightSide = cx(active) <= w / 2;
+        let left = rightSide ? cx(active) + half + 12 : cx(active) - half - 12 - ttW;
+        left = Math.max(4, Math.min(w - ttW - 4, left));
+        tip = (
+          <div className="chart-tip" style={{ left, top: pad.t }} role="status">
+            <div className="tip-title">{d.full}</div>
+            {tipRows(d).map((r) => (
+              <div className="tip-row" key={r.label}><span><i style={{ background: r.color }} />{r.label}</span><b>{r.value}</b></div>
+            ))}
+          </div>
+        );
+      }
+
+      return (
+        <div className="chart-wrap" ref={wrapRef} onMouseLeave={() => setActive(null)}>
+          {body}
+          {tip}
+        </div>
+      );
+    }
+
+    function SplitRow({ label, total, a, b, fmt }) {
+      const sum = a + b;
+      const pa = sum > 0 ? (a / sum) * 100 : 0;
+      const ra = Math.round(pa);
+      return (
+        <div className="split">
+          <div className="split-lbl"><span>{label}</span><b>{fmt(sum)}</b></div>
+          <div className="split-track" role="img" aria-label={`${label}: home ${ra}%, outside ${sum > 0 ? 100 - ra : 0}%`}>
+            {sum > 0 && a > 0 && <i className="h" style={{ width: `${pa}%` }} />}
+            {sum > 0 && b > 0 && <i className="o" style={{ width: `${100 - pa}%` }} />}
+          </div>
+          <div className="legend">
+            <span><i style={{ background: 'var(--accent)' }} />Home <b>{fmt(a)}</b>{sum > 0 && <> · {ra}%</>}</span>
+            <span><i style={{ background: 'var(--outside)' }} />Outside <b>{fmt(b)}</b>{sum > 0 && <> · {100 - ra}%</>}</span>
+          </div>
+        </div>
+      );
+    }
+
+    function HomeOutsideCard({ sessions, currency }) {
+      const [scope, setScope] = useState('month');
+      const now = new Date();
+      const list = scope === 'all' ? sessions : sessions.filter((s) => {
+        const d = new Date(s.date);
+        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      });
+      const agg = { home: { energy: 0, spent: 0, count: 0 }, outside: { energy: 0, spent: 0, count: 0 } };
+      list.forEach((s) => {
+        const k = s.location === 'home' ? 'home' : 'outside';
+        agg[k].energy += s.energyAdded || 0;
+        agg[k].spent += s.cost || 0;
+        agg[k].count += 1;
+      });
+      const rate = (o) => (o.energy > 0 ? `${currency}${fmtMoney(o.spent / o.energy)}` : '—');
+      const perSession = (o) => (o.count > 0 ? `${currency}${fmtMoney(o.spent / o.count)}` : '—');
+      return (
+        <div className="card panel">
+          <div className="panel-head">
+            <div><div className="panel-title">Home vs outside</div><div className="panel-sub">How your charging splits by where it happens</div></div>
+            <Segmented size="xs" label="Comparison period" value={scope} onChange={setScope} options={[{ id: 'month', label: 'This month' }, { id: 'all', label: 'All time' }]} />
+          </div>
+          {list.length === 0 ? (
+            <div className="chart-empty" style={{ height: 180 }}>No charging recorded {scope === 'month' ? 'this month' : 'yet'}.</div>
+          ) : (
+            <>
+              <SplitRow label="Energy" a={agg.home.energy} b={agg.outside.energy} fmt={(v) => `${fmtKwh(v)} kWh`} />
+              <SplitRow label="Spend" a={agg.home.spent} b={agg.outside.spent} fmt={(v) => `${currency}${fmtMoney(v)}`} />
+              <table className="mini">
+                <thead><tr><th></th><th>Home</th><th>Outside</th></tr></thead>
+                <tbody>
+                  <tr><td>Sessions</td><td>{agg.home.count}</td><td>{agg.outside.count}</td></tr>
+                  <tr><td>Avg cost / kWh</td><td>{rate(agg.home)}</td><td>{rate(agg.outside)}</td></tr>
+                  <tr><td>Avg cost / session</td><td>{perSession(agg.home)}</td><td>{perSession(agg.outside)}</td></tr>
+                </tbody>
+              </table>
+            </>
+          )}
+        </div>
+      );
+    }
+
+    function SessionStatsCard({ stats, currency, totalSessions, totalEnergy, totalSpent }) {
+      const avgKwh = stats.totalSessions > 0 ? Number(stats.totalEnergy) / stats.totalSessions : 0;
+      return (
+        <div className="card panel">
+          <div className="panel-head">
+            <div><div className="panel-title">Session statistics</div><div className="panel-sub">This month so far</div></div>
+          </div>
+          <div className="kpis">
+            <div className="kpi"><span>Sessions</span><b className="num">{stats.totalSessions}</b></div>
+            <div className="kpi"><span>Avg cost / session</span><b className="num">{currency}{fmtMoney(stats.avgCost)}</b></div>
+            <div className="kpi"><span>Avg cost / kWh</span><b className="num">{currency}{fmtMoney(stats.avgRate)}</b></div>
+            <div className="kpi"><span>Avg energy / session</span><b className="num">{fmtKwh(avgKwh)}<small>kWh</small></b></div>
+          </div>
+          <div className="kpi-foot">
+            All time: {totalSessions} session{totalSessions === 1 ? '' : 's'}{totalEnergy > 0 ? ` · ${currency}${fmtMoney(totalSpent / totalEnergy)} per kWh on average` : ''}
+          </div>
+        </div>
+      );
+    }
+
+    /* ───────────────────────── History ───────────────────────── */
+    function TypeBadge({ location }) {
+      return location === 'home'
+        ? <span className="badge"><Icon name="home" size={13} />Home</span>
+        : <span className="badge outside"><Icon name="pin" size={13} />Outside</span>;
+    }
+
+    function chargeText(s) {
+      if (s.chargeAdded == null) return '—';
+      if (s.startPercent != null && s.endPercent != null) return `${s.startPercent}% → ${s.endPercent}%`;
+      return `+${s.chargeAdded}%`;
+    }
+
+    function HistorySection({ sessions, filtered, months, filter, setFilter, currency, formatDate, formatMonthLabel, onEdit, onDelete, onAdd }) {
+      const [visible, setVisible] = useState(10);
+      useEffect(() => { setVisible(10); }, [filter.location, filter.month]);
+      const shown = filtered.slice(0, visible);
+      const filtersOn = filter.location !== 'all' || filter.month !== 'all';
+      return (
+        <div className="card hist">
+          {sessions.length === 0 ? (
+            <EmptyState icon="clock" title="No charging history yet" text="Every session you log will appear here, ready to edit or review." actionLabel="Log your first charge" onAction={onAdd} />
+          ) : (
+            <>
+              <div className="hist-bar">
+                <div className="hist-filters">
+                  <select className="select sm" aria-label="Filter by location" value={filter.location} onChange={(e) => setFilter((f) => ({ ...f, location: e.target.value }))}>
+                    <option value="all">All locations</option>
+                    <option value="home">Home</option>
+                    <option value="outside">Outside</option>
+                  </select>
+                  <select className="select sm" aria-label="Filter by month" value={filter.month} onChange={(e) => setFilter((f) => ({ ...f, month: e.target.value }))}>
+                    <option value="all">All months</option>
+                    {months.map((m) => <option key={m} value={m}>{formatMonthLabel(m)}</option>)}
+                  </select>
+                  {filtersOn && <button className="btn sm link" onClick={() => setFilter({ location: 'all', month: 'all' })}>Clear</button>}
+                </div>
+                <span className="hist-count">Showing {shown.length} of {filtered.length}</span>
+              </div>
+
+              {filtered.length === 0 ? (
+                <EmptyState compact icon="clock" title="No matching sessions" text="Nothing fits those filters. Try a different location or month." actionLabel={null} />
+              ) : (
+                <>
+                  <table className="hist-table">
+                    <thead>
+                      <tr><th>Date &amp; time</th><th>Type</th><th>Charge</th><th className="r">Energy</th><th className="r">Rate</th><th className="r">Cost</th><th className="r"><span style={{ position: 'absolute', left: -9999 }}>Actions</span></th></tr>
+                    </thead>
+                    <tbody>
+                      {shown.map((s) => (
+                        <tr key={s.id}>
+                          <td>
+                            <div className="d1">{formatDate(s.date)}{s._local && <span className="badge muted" style={{ marginLeft: 8 }}>Pending sync</span>}</div>
+                            <div className="d2">{fmtTime(s.date)}</div>
+                            {s.notes && <div className="note-line" title={s.notes}>{s.notes}</div>}
+                          </td>
+                          <td><TypeBadge location={s.location} /></td>
+                          <td className="muted">{chargeText(s)}</td>
+                          <td className="r">{s.energyAdded} kWh</td>
+                          <td className="r muted">{currency}{s.rateUsed}/kWh</td>
+                          <td className="r strong">{currency}{fmtMoney(s.cost)}</td>
+                          <td>
+                            <div className="act-cell">
+                              <button className="icon-btn" onClick={() => onEdit(s)} aria-label="Edit session" title="Edit"><Icon name="pencil" size={17} /></button>
+                              <button className="icon-btn del" onClick={() => onDelete(s.id)} aria-label="Delete session" title="Delete"><Icon name="trash" size={17} /></button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div className="hist-cards">
+                    {shown.map((s) => (
+                      <div className="h-card" key={s.id}>
+                        <div className="h-row">
+                          <TypeBadge location={s.location} />
+                          <div className="h-when">{formatDate(s.date)} · {fmtTime(s.date)}</div>
+                        </div>
+                        <div className="h-mid">
+                          <div className="h-cost num">{currency}{fmtMoney(s.cost)}</div>
+                          <div className="h-meta">{s.energyAdded} kWh<br />{currency}{s.rateUsed}/kWh</div>
+                        </div>
+                        <div className="h-foot">
+                          <span className="h-charge">{chargeText(s)}{s._local ? ' · Pending sync' : ''}</span>
+                          <div className="act-cell">
+                            <button className="icon-btn" onClick={() => onEdit(s)} aria-label="Edit session"><Icon name="pencil" size={18} /></button>
+                            <button className="icon-btn del" onClick={() => onDelete(s.id)} aria-label="Delete session"><Icon name="trash" size={18} /></button>
+                          </div>
+                        </div>
+                        {s.notes && <div className="h-note">{s.notes}</div>}
+                      </div>
+                    ))}
+                  </div>
+                  {filtered.length > visible && (
+                    <div className="more"><button className="btn sm" onClick={() => setVisible((v) => v + 10)}>Show more</button></div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      );
+    }
+
     function ChargeCalcEV() {
       const [user, setUser] = useState(null);
       const [authLoading, setAuthLoading] = useState(true);
@@ -152,6 +1132,9 @@
       const [isOnline, setIsOnline] = useState(navigator.onLine);
       const pendingRef = useRef(loadLocal(LS_PENDING, []));
       const settingsLoaded = useRef(false);
+      const [activeSection, setActiveSection] = useState('overview');
+      const [trendRange, setTrendRange] = useState(6);
+      const pendingScroll = useRef(null);
 
       const showToast = (msg, type = 'success') => {
         setToast({ msg, type });
@@ -223,6 +1206,33 @@
         }, 600);
         return () => clearTimeout(t);
       }, [settings, user, loading, authLoading, isOnline]);
+
+      // UI-only: scroll handling and nav highlighting (no data logic)
+      useEffect(() => {
+        if (screen === 'settings') { window.scrollTo(0, 0); return; }
+        if (screen === 'dashboard' && pendingScroll.current) {
+          const id = pendingScroll.current;
+          pendingScroll.current = null;
+          setTimeout(() => scrollToSection(id), 60);
+        }
+      }, [screen]);
+
+      useEffect(() => {
+        if (screen !== 'dashboard' || !user || loading || authLoading) return;
+        const ids = ['overview', 'quick-charge', 'insights', 'history'];
+        const onScroll = () => {
+          let cur = ids[0];
+          for (const id of ids) {
+            const el = document.getElementById(id);
+            if (el && el.getBoundingClientRect().top <= 140) cur = id;
+          }
+          if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = ids[ids.length - 1];
+          setActiveSection(cur);
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+        return () => window.removeEventListener('scroll', onScroll);
+      }, [screen, user, loading, authLoading]);
 
       function addPending(op) {
         pendingRef.current = [...pendingRef.current, op];
@@ -367,7 +1377,8 @@
           date: session.date ? new Date(session.date).toISOString().slice(0, 16) : new Date().toISOString().slice(0, 16),
         });
         if (session.inputMode) setSettings(s => ({ ...s, inputMode: session.inputMode }));
-        setScreen('log');
+        setScreen('dashboard');
+        setTimeout(() => scrollToSection('quick-charge'), 60);
       };
 
       const getMonthlyStats = () => {
@@ -433,6 +1444,53 @@
         return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
       };
 
+      // ── UI helpers (presentation only; calculation/save/delete logic above is untouched) ──
+      const resetSession = () => setCurrentSession({ location: 'home', startPercent: null, endPercent: null, energyKwh: null, notes: '', customRate: null, date: new Date().toISOString().slice(0, 16) });
+      const startNewEntry = () => {
+        setEditingId(null);
+        resetSession();
+        scrollToSection('quick-charge');
+        setTimeout(() => {
+          const el = document.getElementById('qc-start') || document.getElementById('qc-kwh');
+          if (el) el.focus({ preventScroll: true });
+        }, 450);
+      };
+      const cancelEdit = () => { setEditingId(null); resetSession(); };
+      const goTo = (id) => {
+        if (screen !== 'dashboard') { pendingScroll.current = id; setScreen('dashboard'); }
+        else scrollToSection(id);
+      };
+      const chooseLocation = (loc) => {
+        setCurrentSession({ ...currentSession, location: loc, customRate: loc === 'home' ? null : (currentSession.customRate ?? 20) });
+        if (loc === 'outside') setSettings(s => ({ ...s, inputMode: 'percent' }));
+      };
+      const setInputMode = (m) => setSettings(s => ({ ...s, inputMode: m }));
+      const setPercent = (key, raw) => {
+        if (raw === '') { setCurrentSession(cs => ({ ...cs, [key]: null })); return; }
+        const n = parseInt(raw, 10);
+        if (isNaN(n)) return;
+        setCurrentSession(cs => ({ ...cs, [key]: Math.max(0, Math.min(100, n)) }));
+      };
+      // Explains why the calculation is empty; mirrors the checks in calculateChargingCost
+      const entryHint = () => {
+        if ((settings.inputMode || 'percent') === 'kwh') {
+          const v = currentSession.energyKwh;
+          if (v === null || v === '' || isNaN(v)) return 'Enter the energy added, in kWh.';
+          if (parseFloat(v) <= 0) return 'Energy must be greater than 0 kWh.';
+        } else {
+          if (currentSession.startPercent === null || currentSession.endPercent === null) return 'Set your current and target battery levels.';
+          if (currentSession.endPercent < currentSession.startPercent) return 'Target level must be at or above the current level.';
+        }
+        if (currentSession.location !== 'home' && (currentSession.customRate === null || currentSession.customRate === undefined || isNaN(currentSession.customRate))) return 'Set the outside rate per kWh.';
+        return 'Fill in the details to see the cost.';
+      };
+      const getTotals = () => sessions.reduce((a, s) => {
+        const c = s.cost || 0, e = s.energyAdded || 0;
+        a.spent += c; a.energy += e;
+        if (s.location === 'home') { a.homeE += e; a.homeN += 1; } else { a.outE += e; a.outN += 1; }
+        return a;
+      }, { spent: 0, energy: 0, homeE: 0, outE: 0, homeN: 0, outN: 0 });
+
       const calculation = calculateChargingCost();
       const isDark = settings.darkMode;
       const bgColor = isDark ? '#1c1c1e' : '#fff';
@@ -443,252 +1501,273 @@
       const stats = getMonthlyStats();
       const filtered = getFilteredSessions();
       const months = getAvailableMonths();
+      const totals = getTotals();
 
       if (typeof document !== 'undefined') document.body.classList.toggle('dark-mode', isDark);
+      const themeCls = isDark ? 'dark' : 'light';
 
-      if (authLoading) return (<div style={{ backgroundColor: bgColor, color: textColor, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><p>Loading Charge Calc…</p></div>);
+      if (authLoading) return (
+        <div className={`cc-app ${themeCls}`} style={{ paddingBottom: 0 }}>
+          <div className="splash"><div className="pulse-logo"><Logo size={56} /></div><p>Loading ChargeCalc…</p></div>
+        </div>
+      );
 
       if (!user) return (
-        <div style={{ backgroundColor: bgColor, color: textColor, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <div style={{ textAlign: 'center', maxWidth: 360 }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>⚡</div>
-            <h1 style={{ fontSize: 28, fontWeight: 'bold', marginBottom: 8 }}>Charge Calc</h1>
-            <p style={{ fontSize: 15, color: muted, marginBottom: 32 }}>Track home & outside EV charging costs</p>
-            <button onClick={signInWithGoogle} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '14px 20px', backgroundColor: '#fff', color: '#333', border: '1px solid #ddd', borderRadius: 12, fontSize: 16, fontWeight: 600, boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>Sign in with Google</button>
-            {authError && <p style={{ marginTop: 16, color: '#e53935', fontSize: 13 }}>{authError}</p>}
-            <p style={{ marginTop: 24, fontSize: 12, color: isDark ? '#666' : '#999' }}>Your charging data is private and stored securely.<br/>Works offline too.</p>
+        <div className={`cc-app ${themeCls}`} style={{ paddingBottom: 0 }}>
+          <div className="splash signin">
+            <Logo size={68} />
+            <h1>ChargeCalc</h1>
+            <p>Track home &amp; outside EV charging costs</p>
+            <button className="gbtn" onClick={signInWithGoogle}>Sign in with Google</button>
+            {authError && <p className="err">{authError}</p>}
+            <p className="fine">Your charging data is private and stored securely.<br />Works offline too.</p>
           </div>
         </div>
       );
 
-      if (loading) return (<div style={{ backgroundColor: bgColor, color: textColor, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><p>Loading your data…</p></div>);
+      if (loading) return (
+        <div className={`cc-app ${themeCls}`} style={{ paddingBottom: 0 }}>
+          <div className="splash"><div className="pulse-logo"><Logo size={56} /></div><p>Loading your data…</p></div>
+        </div>
+      );
 
-      const syncLabel = { cloud: '☁️ Cloud', local: '💾 Local', offline: '📴 Offline', syncing: '🔄 Syncing…' }[syncStatus] || '💾 Local';
+      const currency = settings.currency;
+      const inputMode = settings.inputMode || 'percent';
+      const trend = buildTrend(sessions, trendRange);
+      const hasTrendData = trend.some((b) => b.count > 0);
+      const trendSpent = trend.reduce((a, b) => a + b.spent, 0);
+      const trendEnergy = trend.reduce((a, b) => a + b.energy, 0);
+      const startVal = currentSession.startPercent;
+      const endVal = currentSession.endPercent;
+      const pctOf = (v) => `${v ?? 0}%`;
 
       return (
-        <div style={{ backgroundColor: bgColor, color: textColor, minHeight: '100vh', paddingBottom: 'calc(70px + env(safe-area-inset-bottom, 0px))' }}>
-          {toast && (<div className="toast" style={{ backgroundColor: toast.type === 'error' ? '#c62828' : '#2e7d32', color: '#fff' }}>{toast.msg}</div>)}
+        <div className={`cc-app ${themeCls}`} style={screen === 'settings' ? { backgroundColor: bgColor, color: textColor } : undefined}>
+          {toast && (<div className="toast" style={{ backgroundColor: toast.type === 'error' ? '#c62828' : '#2e7d32' }}>{toast.msg}</div>)}
 
-          <div style={{ backgroundColor: isDark ? '#2c2c2e' : '#f5f5f5', paddingTop: 'max(12px, env(safe-area-inset-top, 0px))', paddingLeft: 16, paddingRight: 16, paddingBottom: 14, borderBottom: `1px solid ${borderColor}`, position: 'sticky', top: 0, zIndex: 10 }}>
-            <div style={{ maxWidth: 600, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <h1 style={{ fontSize: 24, fontWeight: 'bold', margin: 0, lineHeight: 1.2 }}>Charge Calc</h1>
-                <p style={{ fontSize: 12, color: muted, margin: '4px 0 0 0' }}>{settings.vehicleName} · {syncLabel}</p>
-              </div>
-              <button onClick={() => setScreen('settings')} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: textColor, padding: 8, marginRight: -8 }} aria-label="Settings">⚙️</button>
-            </div>
-          </div>
+          <Header
+            user={user} vehicleName={settings.vehicleName} syncStatus={syncStatus} isDark={isDark} screen={screen} active={activeSection}
+            onToggleTheme={() => setSettings((s) => ({ ...s, darkMode: !s.darkMode }))}
+            onSettings={() => setScreen('settings')} onSignOut={signOut} onNav={goTo}
+          />
 
           {screen === 'dashboard' && (
-            <div style={{ maxWidth: 600, margin: '0 auto', padding: '16px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
-                <div style={{ backgroundColor: isDark ? '#2c2c2e' : '#f0f4ff', padding: 16, borderRadius: 12, border: `1px solid ${isDark ? '#444' : '#d0d8ff'}` }}>
-                  <p style={{ fontSize: 12, color: '#0066cc', fontWeight: 'bold', margin: '0 0 8px 0' }}>This Month</p>
-                  <p style={{ fontSize: 24, fontWeight: 'bold', margin: '0 0 4px 0' }}>{settings.currency}{stats.totalSpent}</p>
-                  <p style={{ fontSize: 12, color: muted, margin: 0 }}>Total Spent</p>
-                </div>
-                <div style={{ backgroundColor: isDark ? '#2c2c2e' : '#f0fff4', padding: 16, borderRadius: 12, border: `1px solid ${isDark ? '#444' : '#d0f0d8'}` }}>
-                  <p style={{ fontSize: 12, color: '#28a745', fontWeight: 'bold', margin: '0 0 8px 0' }}>Energy</p>
-                  <p style={{ fontSize: 24, fontWeight: 'bold', margin: '0 0 4px 0' }}>{stats.totalEnergy} kWh</p>
-                  <p style={{ fontSize: 12, color: muted, margin: 0 }}>This Month</p>
-                </div>
-              </div>
+            <main className="cc-main">
 
-              <div style={{ backgroundColor: cardBg, borderRadius: 12, padding: 16, marginBottom: 16, border: `1px solid ${borderColor}` }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, textAlign: 'center' }}>
-                  <div><p style={{ fontSize: 18, fontWeight: 'bold', margin: 0 }}>{stats.totalSessions}</p><p style={{ fontSize: 11, color: muted, margin: '4px 0 0' }}>Sessions</p></div>
-                  <div><p style={{ fontSize: 18, fontWeight: 'bold', margin: 0 }}>{settings.currency}{stats.avgCost}</p><p style={{ fontSize: 11, color: muted, margin: '4px 0 0' }}>Avg / session</p></div>
-                  <div><p style={{ fontSize: 18, fontWeight: 'bold', margin: 0 }}>{settings.currency}{stats.avgRate}</p><p style={{ fontSize: 11, color: muted, margin: '4px 0 0' }}>Avg / kWh</p></div>
+              {/* ───── Overview ───── */}
+              <section id="overview" className="section" aria-label="Overview">
+                <div className="stats">
+                  <StatCard tone="accent" icon="wallet" label="Total charging expenses" prefix={currency} value={fmtMoneyBig(totals.spent)}
+                    sub={totals.energy > 0 ? `All time · avg ${currency}${fmtMoney(totals.spent / totals.energy)} per kWh` : 'All time'} />
+                  <StatCard tone="energy" icon="battery" label="Total energy consumed" value={fmtKwh(totals.energy)} unit="kWh"
+                    sub={`Home ${fmtKwh(totals.homeE)} · Outside ${fmtKwh(totals.outE)} kWh`} />
+                  <StatCard tone="neutral" icon="plug" label="Charging sessions" value={nf0.format(sessions.length)}
+                    sub={`${totals.homeN} home · ${totals.outN} outside`} />
+                  <StatCard tone="accent" icon="calendar" label="This month's expenses" prefix={currency} value={fmtMoneyBig(stats.totalSpent)}
+                    sub={`${stats.totalSessions} session${stats.totalSessions === 1 ? '' : 's'} · ${fmtKwh(stats.totalEnergy)} kWh`} />
                 </div>
-                {(Number(stats.homeEnergy) > 0 || Number(stats.outsideEnergy) > 0) && (
-                  <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${borderColor}`, display: 'flex', justifyContent: 'space-around', fontSize: 13 }}>
-                    <span>🏠 {stats.homeEnergy} kWh</span>
-                    <span>📍 {stats.outsideEnergy} kWh</span>
+                {sessions.length === 0 && (
+                  <div className="welcome" style={{ marginTop: 14 }}>
+                    <span className="stat-ico tone-accent" style={{ '--tint': 'var(--accent-soft)', '--tone': 'var(--accent)' }}><Icon name="zap" size={18} /></span>
+                    <p><b>No charging sessions yet</b>Log your first charge below and your totals will appear here.</p>
+                    <button className="btn primary sm" onClick={startNewEntry}>Add session</button>
                   </div>
                 )}
-              </div>
+              </section>
 
-              <button
-                onClick={() => {
-                  setEditingId(null);
-                  setCurrentSession({ location: 'home', startPercent: null, endPercent: null, energyKwh: null, notes: '', customRate: null, date: new Date().toISOString().slice(0, 16) });
-                  setScreen('log');
-                }}
-                style={{ width: '100%', backgroundColor: '#0066cc', color: 'white', border: 'none', padding: 16, borderRadius: 12, fontSize: 16, fontWeight: 600, marginBottom: 20 }}
-              >
-                + Log Charging Session
-              </button>
+              {/* ───── Quick charge + calculator ───── */}
+              <section id="quick-charge" className="section" aria-label="Quick charge">
+                <div className="card qc">
+                  <div className="qc-grid">
+                  <div className="qc-left">
+                  <div className="qc-head">
+                    <div className="qc-title">
+                      <span className="stat-ico" style={{ '--tint': 'var(--accent-soft)', '--tone': 'var(--accent)' }}><Icon name="zap" size={20} /></span>
+                      <div>
+                        <h2 className="sec-title">{editingId ? 'Edit session' : 'Quick charge'}</h2>
+                        <div className="sec-sub">Log a session and see the cost instantly</div>
+                      </div>
+                    </div>
+                  </div>
+                  {editingId && (
+                    <div className="edit-banner">
+                      <Icon name="pencil" size={16} /><span>You're editing a saved session. Changes apply when you update.</span>
+                      <button className="btn sm" onClick={cancelEdit}>Cancel</button>
+                    </div>
+                  )}
 
-              <h3 style={{ fontSize: 15, fontWeight: 'bold', marginBottom: 12 }}>Recent</h3>
-              {sessions.length === 0 ? (
-                <div style={{ backgroundColor: cardBg, padding: '32px 16px', borderRadius: 12, textAlign: 'center', color: muted }}>
-                  <p style={{ fontSize: 32, marginBottom: 8 }}>⚡</p>
-                  <p>No sessions yet</p>
-                  <p style={{ fontSize: 13, marginTop: 4 }}>Log your first charge above</p>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {sessions.slice(0, 5).map((session) => (
-                    <div key={session.id} style={{ backgroundColor: cardBg, padding: 14, borderRadius: 10, border: `1px solid ${borderColor}` }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <div>
-                          <div style={{ fontSize: 14, fontWeight: 600 }}>
-                            {session.chargeAdded != null ? `${session.startPercent ?? '—'}% → ${session.endPercent ?? '—'}%` : `${session.energyAdded} kWh`}
-                            <span style={{ marginLeft: 8, fontSize: 11, padding: '2px 6px', borderRadius: 4, backgroundColor: session.location === 'home' ? (isDark ? '#1a3a5c' : '#e3f2fd') : (isDark ? '#4a2c0a' : '#fff3e0'), color: session.location === 'home' ? '#64b5f6' : '#ffb74d' }}>
-                              {session.location === 'home' ? '🏠 Home' : '📍 Outside'}
-                            </span>
-                          </div>
-                          <div style={{ fontSize: 12, color: muted, marginTop: 4 }}>{formatDate(session.date)}</div>
+                    <div className="qc-form">
+                      <div className="field-row">
+                        <div className="field">
+                          <span className="field-label">Where are you charging?</span>
+                          <Segmented full label="Charging location" value={currentSession.location} onChange={chooseLocation}
+                            options={[{ id: 'home', label: 'Home', icon: 'home', cls: 'home' }, { id: 'outside', label: 'Outside', icon: 'pin', cls: 'outside' }]} />
                         </div>
-                        <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontWeight: 'bold' }}>{settings.currency}{session.cost}</div>
-                          <div style={{ fontSize: 12, color: muted }}>{session.energyAdded} kWh · {settings.currency}{session.rateUsed}/kWh</div>
+                        <div className="field">
+                          <span className="field-label">Enter by</span>
+                          <Segmented full label="Input mode" value={inputMode} onChange={setInputMode}
+                            options={[{ id: 'percent', label: 'Battery %', icon: 'battery' }, { id: 'kwh', label: 'Energy kWh', icon: 'zap' }]} />
                         </div>
                       </div>
-                      {session.notes && <div style={{ fontSize: 12, color: muted, marginTop: 4 }}>{session.notes}</div>}
+
+                      {inputMode === 'kwh' ? (
+                        <div className="field">
+                          <label htmlFor="qc-kwh">Energy added</label>
+                          <div className="kwh-input">
+                            <input id="qc-kwh" className="input" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00"
+                              value={currentSession.energyKwh ?? ''}
+                              onChange={(e) => setCurrentSession((cs) => ({ ...cs, energyKwh: e.target.value === '' ? null : Number(e.target.value) }))} />
+                            <span className="suffix">kWh</span>
+                          </div>
+                          <div className="hint">Use the figure from your charger or meter.</div>
+                        </div>
+                      ) : (
+                        <div className="field-row">
+                          <div className="level">
+                            <div className="level-top">
+                              <label htmlFor="qc-start">Current battery<span className="sub">Before charging</span></label>
+                              <div className="num-wrap"><input id="qc-start" type="number" inputMode="numeric" min="0" max="100" placeholder="—" value={startVal ?? ''} onChange={(e) => setPercent('startPercent', e.target.value)} /><span className="suffix">%</span></div>
+                            </div>
+                            <input type="range" min="0" max="100" step="1" aria-label="Current battery percent" value={startVal ?? 0} style={{ '--p': pctOf(startVal) }} onChange={(e) => setPercent('startPercent', e.target.value)} />
+                            <div className="scale"><span>0%</span><span>50%</span><span>100%</span></div>
+                          </div>
+                          <div className="level">
+                            <div className="level-top">
+                              <label htmlFor="qc-end">Target battery<span className="sub">After charging</span></label>
+                              <div className="num-wrap"><input id="qc-end" type="number" inputMode="numeric" min="0" max="100" placeholder="—" value={endVal ?? ''} onChange={(e) => setPercent('endPercent', e.target.value)} /><span className="suffix">%</span></div>
+                            </div>
+                            <input className="range-end" type="range" min="0" max="100" step="1" aria-label="Target battery percent" value={endVal ?? 0} style={{ '--p': pctOf(endVal) }} onChange={(e) => setPercent('endPercent', e.target.value)} />
+                            <div className="scale"><span>0%</span><span>50%</span><span>100%</span></div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="field">
+                        {currentSession.location === 'outside' ? (
+                          <>
+                            <div className="rate-top">
+                              <span className="field-label">Outside rate · {currency}/kWh</span>
+                              <span className="rate-read num">{currentSession.customRate != null ? `${currency}${currentSession.customRate}` : '—'}</span>
+                            </div>
+                            <input type="range" min="10" max="40" step="1" aria-label="Outside rate per kWh" value={currentSession.customRate ?? 20}
+                              style={{ '--p': `${(((currentSession.customRate ?? 20) - 10) / 30) * 100}%` }}
+                              onChange={(e) => setCurrentSession((cs) => ({ ...cs, customRate: parseInt(e.target.value) }))} />
+                            <div className="scale"><span>{currency}10</span><span>{currency}20</span><span>{currency}30</span><span>{currency}40</span></div>
+                            <div className="chips">
+                              {[15, 18, 20, 22, 25].map((rate) => (
+                                <button key={rate} type="button" className={`chip ${currentSession.customRate === rate ? 'on' : ''}`} onClick={() => setCurrentSession((cs) => ({ ...cs, customRate: rate }))}>{currency}{rate}</button>
+                              ))}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <label htmlFor="qc-rate">Rate override (optional) · {currency}/kWh</label>
+                            <input id="qc-rate" className="input" type="number" inputMode="decimal" min="0" step="0.1" placeholder={`Default: ${settings.tariff}`}
+                              value={currentSession.customRate ?? ''}
+                              onChange={(e) => setCurrentSession((cs) => ({ ...cs, customRate: e.target.value === '' ? null : Number(e.target.value) }))} />
+                            <div className="hint">Leave empty to use your home tariff of {currency}{settings.tariff}/kWh.</div>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="field-row">
+                        <div className="field">
+                          <label htmlFor="qc-date">Date &amp; time</label>
+                          <input id="qc-date" className="input" type="datetime-local" value={currentSession.date || ''} onChange={(e) => setCurrentSession((cs) => ({ ...cs, date: e.target.value }))} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="qc-notes">Notes (optional)</label>
+                          <textarea id="qc-notes" className="textarea" rows="2" placeholder="e.g. Supercharger, mall, highway stop…" value={currentSession.notes} onChange={(e) => setCurrentSession((cs) => ({ ...cs, notes: e.target.value }))} />
+                        </div>
+                      </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {screen === 'log' && (
-            <div style={{ maxWidth: 600, margin: '0 auto', padding: '16px' }}>
-              <div style={{ display: 'flex', gap: 12, marginBottom: 16, alignItems: 'center' }}>
-                <button onClick={() => setScreen('dashboard')} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: textColor }}>←</button>
-                <h2 style={{ fontSize: 20, fontWeight: 'bold', margin: 0 }}>{editingId ? 'Edit Session' : 'Log Charge'}</h2>
-              </div>
-
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ fontSize: 13, fontWeight: 'bold', display: 'block', marginBottom: 8 }}>Location</label>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  {[{ id: 'home', label: '🏠 Home' }, { id: 'outside', label: '📍 Outside' }].map(loc => (
-                    <button key={loc.id}
-                      onClick={() => {
-                        setCurrentSession({ ...currentSession, location: loc.id, customRate: loc.id === 'home' ? null : (currentSession.customRate ?? 20) });
-                        if (loc.id === 'outside') setSettings(s => ({ ...s, inputMode: 'percent' }));
-                      }}
-                      style={{ flex: 1, padding: 14, borderRadius: 12, border: `2px solid ${currentSession.location === loc.id ? '#0066cc' : borderColor}`, backgroundColor: currentSession.location === loc.id ? (isDark ? '#1a3a5c' : '#e3f2fd') : cardBg, color: textColor, fontWeight: 600, fontSize: 15 }}
-                    >{loc.label}</button>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ marginBottom: 16, backgroundColor: cardBg, padding: 16, borderRadius: 14, border: `1px solid ${borderColor}` }}>
-                <div style={{ marginBottom: 22 }}>
-                  <label style={{ fontSize: 13, fontWeight: 'bold', display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <span>Current battery %</span>
-                    <span style={{ color: '#0066cc', fontSize: 16 }}>{currentSession.startPercent ?? '—'}%</span>
-                  </label>
-                  <input type="range" min="0" max="100" step="1" value={currentSession.startPercent ?? 0} onChange={e => setCurrentSession({ ...currentSession, startPercent: parseInt(e.target.value) })} style={{ width: '100%', height: 10, cursor: 'pointer', accentColor: '#0066cc' }} />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: muted, marginTop: 6 }}><span>0%</span><span>50%</span><span>100%</span></div>
-                </div>
-                <div>
-                  <label style={{ fontSize: 13, fontWeight: 'bold', display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <span>Target / End %</span>
-                    <span style={{ color: '#28a745', fontSize: 16 }}>{currentSession.endPercent ?? '—'}%</span>
-                  </label>
-                  <input type="range" min="0" max="100" step="1" value={currentSession.endPercent ?? 0} onChange={e => setCurrentSession({ ...currentSession, endPercent: parseInt(e.target.value) })} style={{ width: '100%', height: 10, cursor: 'pointer', accentColor: '#28a745' }} />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: muted, marginTop: 6 }}><span>0%</span><span>50%</span><span>100%</span></div>
-                </div>
-              </div>
-
-              <div style={{ marginBottom: 16, backgroundColor: cardBg, padding: 16, borderRadius: 14, border: `1px solid ${borderColor}` }}>
-                <label style={{ fontSize: 13, fontWeight: 'bold', display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-                  <span>{currentSession.location === 'home' ? 'Rate (optional override)' : 'Outdoor rate'} · {settings.currency}/kWh</span>
-                  {currentSession.location === 'outside' && (<span style={{ color: '#0066cc', fontWeight: 700, fontSize: 18 }}>{currentSession.customRate != null ? `${settings.currency}${currentSession.customRate}` : '—'}</span>)}
-                </label>
-                {currentSession.location === 'outside' ? (
-                  <>
-                    <input type="range" min="10" max="40" step="1" value={currentSession.customRate ?? 20} onChange={e => setCurrentSession({ ...currentSession, customRate: parseInt(e.target.value) })} style={{ width: '100%', height: 10, cursor: 'pointer', accentColor: '#0066cc' }} />
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: muted, marginTop: 6 }}>
-                      <span>{settings.currency}10</span><span>{settings.currency}20</span><span>{settings.currency}30</span><span>{settings.currency}40</span>
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
-                      {[15, 18, 20, 22, 25].map(rate => (
-                        <button key={rate} type="button" onClick={() => setCurrentSession({ ...currentSession, customRate: rate })} style={{ padding: '8px 14px', borderRadius: 20, fontSize: 13, fontWeight: 600, border: `2px solid ${currentSession.customRate === rate ? '#0066cc' : borderColor}`, backgroundColor: currentSession.customRate === rate ? (isDark ? '#1a3a5c' : '#e3f2fd') : 'transparent', color: currentSession.customRate === rate ? '#0066cc' : textColor }}>
-                          {settings.currency}{rate}
+
+                    <aside className="qc-result" aria-live="polite">
+                      <div className="sticky">
+                        <div className="res-head">
+                          <h3>Cost breakdown</h3>
+                          <span className={`badge ${currentSession.location === 'home' ? '' : 'outside'}`}><Icon name={currentSession.location === 'home' ? 'home' : 'pin'} size={13} />{currentSession.location === 'home' ? 'Home' : 'Outside'}</span>
+                        </div>
+
+                        {calculation ? (
+                          <>
+                            <div className="res-total">
+                              <span>Estimated cost</span>
+                              <strong className="num"><small>{currency}</small>{fmtMoney(calculation.cost)}</strong>
+                            </div>
+                            <div className="formula"><b>{calculation.energyAdded} kWh</b> × <b>{currency}{calculation.rateUsed}</b> per kWh</div>
+                            {inputMode === 'percent' && startVal != null && endVal != null && (
+                              <div>
+                                <div className="battery" role="img" aria-label={`Battery from ${startVal}% to ${endVal}%`}><i style={{ left: `${startVal}%`, width: `${Math.max(0, endVal - startVal)}%` }} /></div>
+                                <div className="battery-lbl"><span>{startVal}%</span><span>+{calculation.chargeAdded}%</span><span>{endVal}%</span></div>
+                              </div>
+                            )}
+                            <dl className="rows">
+                              <div><dt>Energy added</dt><dd>{calculation.energyAdded} kWh</dd></div>
+                              {calculation.chargeAdded != null && (<div><dt>Charge added</dt><dd>{calculation.chargeAdded}%</dd></div>)}
+                              <div><dt>{currentSession.location === 'home' ? 'Home rate' : 'Outside rate'}</dt><dd>{currency}{calculation.rateUsed}/kWh</dd></div>
+                              <div><dt>Total</dt><dd>{currency}{fmtMoney(calculation.cost)}</dd></div>
+                            </dl>
+                          </>
+                        ) : (
+                          <div className="res-empty">
+                            <span className="stat-ico" style={{ '--tint': 'var(--accent-soft)', '--tone': 'var(--accent)' }}><Icon name="info" size={17} /></span>
+                            <div><b>Waiting for details</b>{entryHint()}</div>
+                          </div>
+                        )}
+
+                        <button className="btn primary block" onClick={saveSession} disabled={saving || !calculation}>
+                          {saving ? 'Saving…' : (editingId ? 'Update session' : 'Save session')}
                         </button>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <input type="number" min="0" step="0.1" value={currentSession.customRate ?? ''} onChange={e => setCurrentSession({ ...currentSession, customRate: e.target.value === '' ? null : Number(e.target.value) })} placeholder={`Default: ${settings.tariff}`} style={{ width: '100%', padding: 14, borderRadius: 12, border: `1px solid ${borderColor}`, backgroundColor: isDark ? '#1c1c1e' : '#fff', color: textColor, fontSize: 16 }} />
-                )}
-              </div>
-
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ fontSize: 13, fontWeight: 'bold', display: 'block', marginBottom: 6 }}>Date & time</label>
-                <input type="datetime-local" value={currentSession.date || ''} onChange={e => setCurrentSession({ ...currentSession, date: e.target.value })} style={{ width: '100%', padding: 12, borderRadius: 10, border: `1px solid ${borderColor}`, backgroundColor: cardBg, color: textColor }} />
-              </div>
-
-              {calculation && (
-                <div style={{ background: isDark ? 'linear-gradient(135deg, #1a3a5c 0%, #0d2840 100%)' : 'linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%)', padding: 18, borderRadius: 16, marginBottom: 16, border: `1px solid ${isDark ? '#0066cc' : '#90caf9'}`, boxShadow: isDark ? '0 4px 20px rgba(0,102,204,0.2)' : '0 4px 16px rgba(0,102,204,0.1)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, fontSize: 14 }}><span style={{ opacity: 0.85 }}>Energy</span><span style={{ fontWeight: 700 }}>{calculation.energyAdded} kWh</span></div>
-                  {calculation.chargeAdded != null && (<div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, fontSize: 14 }}><span style={{ opacity: 0.85 }}>Charge Added</span><span style={{ fontWeight: 700 }}>{calculation.chargeAdded}%</span></div>)}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, fontSize: 14 }}><span style={{ opacity: 0.85 }}>Rate</span><span style={{ fontWeight: 700 }}>{settings.currency}{calculation.rateUsed}/kWh</span></div>
-                  <div style={{ borderTop: `1px solid ${isDark ? 'rgba(0,102,204,0.5)' : 'rgba(0,102,204,0.3)'}`, paddingTop: 12, marginTop: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 15, fontWeight: 600 }}>Estimated Cost</span>
-                    <span style={{ fontSize: 26, fontWeight: 800, color: isDark ? '#64b5f6' : '#0066cc' }}>{settings.currency}{calculation.cost}</span>
+                      </div>
+                    </aside>
                   </div>
                 </div>
-              )}
+              </section>
 
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ fontSize: 13, fontWeight: 'bold', display: 'block', marginBottom: 6 }}>Notes (optional)</label>
-                <textarea placeholder="e.g. Supercharger, mall, highway stop…" value={currentSession.notes} onChange={e => setCurrentSession({ ...currentSession, notes: e.target.value })} style={{ width: '100%', padding: 14, borderRadius: 12, border: `1px solid ${borderColor}`, backgroundColor: cardBg, color: textColor, fontFamily: 'inherit', fontSize: 15 }} rows="2" />
-              </div>
-
-              <button onClick={saveSession} disabled={saving || !calculation} style={{ width: '100%', background: calculation ? 'linear-gradient(135deg, #0066cc 0%, #0052a3 100%)' : (isDark ? '#333' : '#ccc'), color: 'white', border: 'none', padding: 18, borderRadius: 14, fontSize: 17, fontWeight: 700, opacity: saving ? 0.7 : 1, boxShadow: calculation ? '0 4px 16px rgba(0,102,204,0.35)' : 'none' }}>
-                {saving ? 'Saving…' : (editingId ? 'Update Session' : 'Save Session')}
-              </button>
-            </div>
-          )}
-
-          {screen === 'history' && (
-            <div style={{ maxWidth: 600, margin: '0 auto', padding: '16px' }}>
-              <h2 style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 16 }}>History</h2>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
-                <select value={historyFilter.location} onChange={e => setHistoryFilter(f => ({ ...f, location: e.target.value }))} style={{ padding: '8px 12px', borderRadius: 8, border: `1px solid ${borderColor}`, backgroundColor: cardBg, color: textColor, fontSize: 13 }}>
-                  <option value="all">All locations</option>
-                  <option value="home">🏠 Home</option>
-                  <option value="outside">📍 Outside</option>
-                </select>
-                <select value={historyFilter.month} onChange={e => setHistoryFilter(f => ({ ...f, month: e.target.value }))} style={{ padding: '8px 12px', borderRadius: 8, border: `1px solid ${borderColor}`, backgroundColor: cardBg, color: textColor, fontSize: 13 }}>
-                  <option value="all">All months</option>
-                  {months.map(m => <option key={m} value={m}>{formatMonthLabel(m)}</option>)}
-                </select>
-              </div>
-              {filtered.length === 0 ? (
-                <div style={{ backgroundColor: cardBg, padding: '32px 16px', borderRadius: 12, textAlign: 'center', color: muted }}><p>No matching sessions</p></div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {filtered.map((session) => (
-                    <div key={session.id} style={{ backgroundColor: cardBg, padding: 14, borderRadius: 10, border: `1px solid ${borderColor}` }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                        <div>
-                          <div style={{ fontSize: 14, fontWeight: 600 }}>
-                            {session.chargeAdded != null ? `${session.startPercent ?? '—'}% → ${session.endPercent ?? '—'}%` : `${session.energyAdded} kWh`}
-                            <span style={{ marginLeft: 8, fontSize: 11, padding: '2px 6px', borderRadius: 4, backgroundColor: session.location === 'home' ? (isDark ? '#1a3a5c' : '#e3f2fd') : (isDark ? '#4a2c0a' : '#fff3e0'), color: session.location === 'home' ? '#64b5f6' : '#ffb74d' }}>{session.location === 'home' ? '🏠 Home' : '📍 Outside'}</span>
-                          </div>
-                          <div style={{ fontSize: 12, color: muted, marginTop: 4 }}>{formatDate(session.date)}</div>
-                        </div>
-                        <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontWeight: 'bold' }}>{settings.currency}{session.cost}</div>
-                          <div style={{ fontSize: 12, color: muted }}>{session.energyAdded} kWh · {settings.currency}{session.rateUsed}/kWh</div>
-                        </div>
-                      </div>
-                      {session.notes && <div style={{ fontSize: 12, color: muted, marginTop: 4, marginBottom: 6 }}>{session.notes}</div>}
-                      <div style={{ display: 'flex', gap: 12, marginTop: 6 }}>
-                        <button onClick={() => startEdit(session)} style={{ background: 'none', border: 'none', color: '#0066cc', fontSize: 13, fontWeight: 600, padding: 0 }}>Edit</button>
-                        <button onClick={() => deleteSession(session.id)} style={{ background: 'none', border: 'none', color: '#e53935', fontSize: 13, fontWeight: 600, padding: 0 }}>Delete</button>
-                      </div>
-                    </div>
-                  ))}
+              {/* ───── Monthly insights ───── */}
+              <section id="insights" className="section" aria-label="Monthly insights">
+                <div className="sec-head">
+                  <div><h2 className="sec-title">Monthly insights</h2><div className="sec-sub">Spending, energy and where you charge</div></div>
+                  {sessions.length > 0 && (
+                    <Segmented size="xs" label="Trend range" value={trendRange} onChange={setTrendRange} options={[{ id: 6, label: '6 months' }, { id: 12, label: '12 months' }]} />
+                  )}
                 </div>
-              )}
-            </div>
+                {sessions.length === 0 ? (
+                  <div className="card"><EmptyState icon="chart" title="No analytics yet" text="Charts for spending, energy and home vs outside charging show up once you log a session." actionLabel="Log your first charge" onAction={startNewEntry} /></div>
+                ) : (
+                  <div className="insights">
+                    <div className="card panel">
+                      <div className="panel-head"><div><div className="panel-title">Spending trend</div><div className="panel-sub">{currency}{fmtMoney(trendSpent)} over the last {trendRange} months</div></div></div>
+                      {hasTrendData ? (
+                        <TrendChart data={trend} kind="bar" valueKey="spent" tone="accent" ariaLabel={`Monthly spending, last ${trendRange} months`}
+                          tipRows={(d) => [{ label: 'Spent', value: `${currency}${fmtMoney(d.spent)}`, color: 'var(--accent)' }, { label: 'Sessions', value: d.count, color: 'var(--muted)' }]} />
+                      ) : (<div className="chart-empty">No charging in the last {trendRange} months.</div>)}
+                    </div>
+                    <div className="card panel">
+                      <div className="panel-head"><div><div className="panel-title">Energy consumption</div><div className="panel-sub">{fmtKwh(trendEnergy)} kWh over the last {trendRange} months</div></div></div>
+                      {hasTrendData ? (
+                        <TrendChart data={trend} kind="area" valueKey="energy" tone="energy" ariaLabel={`Monthly energy, last ${trendRange} months`}
+                          tipRows={(d) => [{ label: 'Energy', value: `${fmtKwh(d.energy)} kWh`, color: 'var(--energy)' }, { label: 'Sessions', value: d.count, color: 'var(--muted)' }]} />
+                      ) : (<div className="chart-empty">No charging in the last {trendRange} months.</div>)}
+                    </div>
+                    <HomeOutsideCard sessions={sessions} currency={currency} />
+                    <SessionStatsCard stats={stats} currency={currency} totalSessions={sessions.length} totalEnergy={totals.energy} totalSpent={totals.spent} />
+                  </div>
+                )}
+              </section>
+
+              {/* ───── History ───── */}
+              <section id="history" className="section" aria-label="Charging history">
+                <div className="sec-head">
+                  <div><h2 className="sec-title">Charging history</h2><div className="sec-sub">Review, edit or remove past sessions</div></div>
+                </div>
+                <HistorySection sessions={sessions} filtered={filtered} months={months} filter={historyFilter} setFilter={setHistoryFilter}
+                  currency={currency} formatDate={formatDate} formatMonthLabel={formatMonthLabel}
+                  onEdit={startEdit} onDelete={deleteSession} onAdd={startNewEntry} />
+              </section>
+            </main>
           )}
 
           {screen === 'settings' && (
@@ -764,19 +1843,7 @@
             </div>
           )}
 
-          {screen === 'dashboard' && (
-            <button className="fab" onClick={() => {
-              setEditingId(null);
-              setCurrentSession({ location: 'home', startPercent: null, endPercent: null, energyKwh: null, notes: '', customRate: null, date: new Date().toISOString().slice(0, 16) });
-              setScreen('log');
-            }} aria-label="Log charge">+</button>
-          )}
-
-          <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, display: 'flex', backgroundColor: isDark ? '#2c2c2e' : 'white', borderTop: `1px solid ${borderColor}`, paddingBottom: 'env(safe-area-inset-bottom, 0px)', zIndex: 20 }}>
-            {[{ id: 'dashboard', label: '⚡ Dashboard' }, { id: 'history', label: '📊 History' }].map(item => (
-              <button key={item.id} onClick={() => setScreen(item.id)} style={{ flex: 1, backgroundColor: 'transparent', border: 'none', color: screen === item.id ? '#0066cc' : muted, padding: '12px 0', fontSize: 12, fontWeight: screen === item.id ? 'bold' : 'normal', borderTop: screen === item.id ? '3px solid #0066cc' : '3px solid transparent', cursor: 'pointer' }}>{item.label}</button>
-            ))}
-          </div>
+          <BottomNav active={activeSection} screen={screen} onNav={goTo} />
         </div>
       );
     }
