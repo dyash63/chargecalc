@@ -777,7 +777,7 @@
       return (
         <header className="cc-header">
           <div className="cc-header-in">
-            <button className="brand" onClick={() => onNav('overview')} aria-label="ChargeCalc home">
+            <button className="brand" onClick={() => onNav('quick-charge')} aria-label="ChargeCalc home">
               <Logo />
               <span className="brand-text">
                 <div className="brand-name">ChargeCalc</div>
@@ -785,7 +785,7 @@
               </span>
             </button>
             <nav className="cc-nav" aria-label="Sections">
-              {NAV_ITEMS.map((n) => (
+              {['quick-charge', 'overview', 'insights', 'history'].map((id) => NAV_ITEMS.find((n) => n.id === id)).map((n) => (
                 <button key={n.id} className={screen === 'dashboard' && active === n.id ? 'on' : ''} onClick={() => onNav(n.id)}>{n.label}</button>
               ))}
             </nav>
@@ -1132,7 +1132,7 @@
       const [isOnline, setIsOnline] = useState(navigator.onLine);
       const pendingRef = useRef(loadLocal(LS_PENDING, []));
       const settingsLoaded = useRef(false);
-      const [activeSection, setActiveSection] = useState('overview');
+      const [activeSection, setActiveSection] = useState('quick-charge');
       const [trendRange, setTrendRange] = useState(6);
       const pendingScroll = useRef(null);
 
@@ -1219,7 +1219,7 @@
 
       useEffect(() => {
         if (screen !== 'dashboard' || !user || loading || authLoading) return;
-        const ids = ['overview', 'quick-charge', 'insights', 'history'];
+        const ids = ['quick-charge', 'overview', 'insights', 'history'];
         const onScroll = () => {
           let cur = ids[0];
           for (const id of ids) {
@@ -1554,27 +1554,6 @@
           {screen === 'dashboard' && (
             <main className="cc-main">
 
-              {/* ───── Overview ───── */}
-              <section id="overview" className="section" aria-label="Overview">
-                <div className="stats">
-                  <StatCard tone="accent" icon="wallet" label="Total charging expenses" prefix={currency} value={fmtMoneyBig(totals.spent)}
-                    sub={totals.energy > 0 ? `All time · avg ${currency}${fmtMoney(totals.spent / totals.energy)} per kWh` : 'All time'} />
-                  <StatCard tone="energy" icon="battery" label="Total energy consumed" value={fmtKwh(totals.energy)} unit="kWh"
-                    sub={`Home ${fmtKwh(totals.homeE)} · Outside ${fmtKwh(totals.outE)} kWh`} />
-                  <StatCard tone="neutral" icon="plug" label="Charging sessions" value={nf0.format(sessions.length)}
-                    sub={`${totals.homeN} home · ${totals.outN} outside`} />
-                  <StatCard tone="accent" icon="calendar" label="This month's expenses" prefix={currency} value={fmtMoneyBig(stats.totalSpent)}
-                    sub={`${stats.totalSessions} session${stats.totalSessions === 1 ? '' : 's'} · ${fmtKwh(stats.totalEnergy)} kWh`} />
-                </div>
-                {sessions.length === 0 && (
-                  <div className="welcome" style={{ marginTop: 14 }}>
-                    <span className="stat-ico tone-accent" style={{ '--tint': 'var(--accent-soft)', '--tone': 'var(--accent)' }}><Icon name="zap" size={18} /></span>
-                    <p><b>No charging sessions yet</b>Log your first charge below and your totals will appear here.</p>
-                    <button className="btn primary sm" onClick={startNewEntry}>Add session</button>
-                  </div>
-                )}
-              </section>
-
               {/* ───── Quick charge + calculator ───── */}
               <section id="quick-charge" className="section" aria-label="Quick charge">
                 <div className="card qc">
@@ -1724,6 +1703,27 @@
                     </aside>
                   </div>
                 </div>
+              </section>
+
+              {/* ───── Overview ───── */}
+              <section id="overview" className="section" aria-label="Overview">
+                <div className="stats">
+                  <StatCard tone="accent" icon="wallet" label="Total charging expenses" prefix={currency} value={fmtMoneyBig(totals.spent)}
+                    sub={totals.energy > 0 ? `All time · avg ${currency}${fmtMoney(totals.spent / totals.energy)} per kWh` : 'All time'} />
+                  <StatCard tone="energy" icon="battery" label="Total energy consumed" value={fmtKwh(totals.energy)} unit="kWh"
+                    sub={`Home ${fmtKwh(totals.homeE)} · Outside ${fmtKwh(totals.outE)} kWh`} />
+                  <StatCard tone="neutral" icon="plug" label="Charging sessions" value={nf0.format(sessions.length)}
+                    sub={`${totals.homeN} home · ${totals.outN} outside`} />
+                  <StatCard tone="accent" icon="calendar" label="This month's expenses" prefix={currency} value={fmtMoneyBig(stats.totalSpent)}
+                    sub={`${stats.totalSessions} session${stats.totalSessions === 1 ? '' : 's'} · ${fmtKwh(stats.totalEnergy)} kWh`} />
+                </div>
+                {sessions.length === 0 && (
+                  <div className="welcome" style={{ marginTop: 14 }}>
+                    <span className="stat-ico tone-accent" style={{ '--tint': 'var(--accent-soft)', '--tone': 'var(--accent)' }}><Icon name="zap" size={18} /></span>
+                    <p><b>No charging sessions yet</b>Log your first charge below and your totals will appear here.</p>
+                    <button className="btn primary sm" onClick={startNewEntry}>Add session</button>
+                  </div>
+                )}
               </section>
 
               {/* ───── Monthly insights ───── */}
